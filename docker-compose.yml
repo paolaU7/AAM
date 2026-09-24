@@ -1,0 +1,51 @@
+services:
+  aam-db:
+    image: postgres:16-alpine
+    container_name: aam-db
+    environment:
+      POSTGRES_USER: aam
+      POSTGRES_PASSWORD: aam_dev_password
+      POSTGRES_DB: aam
+    ports:
+      - "5432:5432"
+    volumes:
+      - aam_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aam -d aam"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  aam-api:
+    build:
+      context: ./backend
+    container_name: aam-api
+    depends_on:
+      aam-db:
+        condition: service_healthy
+    environment:
+      AAM_PORT: "8000"
+      AAM_STORAGE: "postgres"
+      AAM_DATABASE_URL: "postgres://aam:aam_dev_password@aam-db:5432/aam?sslmode=disable"
+      AAM_JWT_SECRET: "aam-docker-jwt-secret-change-me-32chars"
+      AAM_AUTO_MIGRATE: "true"
+      AAM_SEED_DEMO: "true"
+      AAM_DEVICE_SYNC_MAX_BATCH: "200"
+      AAM_PAIRING_TIMEOUT_SEC: "600"
+      AAM_CORS_ORIGINS: "*"
+    ports:
+      - "8000:8000"
+
+  aam-web:
+    build:
+      context: ./frontend
+      args:
+        AAM_API_URL: ""
+    container_name: aam-web
+    depends_on:
+      - aam-api
+    ports:
+      - "8080:80"
+
+volumes:
+  aam_pgdata:

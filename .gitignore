@@ -1,0 +1,12 @@
+# Build outputs and caches
+backend/bin/
+backend/.env
+frontend/build/
+frontend/.dart_tool/
+frontend/.flutter-plugins-dependencies
+reader/.pio/
+reader/.cache/
+reader/compile_commands.json
+.DS_Store
+Thumbs.db
+backend/backups/
