@@ -1,0 +1,320 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import '../models/aam_models.dart';
+
+class AamApiException implements Exception {
+  AamApiException(this.statusCode, this.message);
+  final int statusCode;
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+class AamApiClient {
+  AamApiClient({String? baseUrl, http.Client? client})
+      : baseUrl = _normalizeBase(
+          baseUrl ?? const String.fromEnvironment('AAM_API_URL', defaultValue: 'http://localhost:8000'),
+        ),
+        _client = client ?? http.Client();
+
+  final String baseUrl;
+  final http.Client _client;
+  String? token;
+
+  static String _normalizeBase(String raw) {
+    var v = raw.trim();
+    while (v.endsWith('/')) {
+      v = v.substring(0, v.length - 1);
+    }
+    return v;
+  }
+
+  Map<String, String> _headers({bool jsonBody = true}) => {
+        if (jsonBody) 'Content-Type': 'application/json',
+        if (token != null && token!.isNotEmpty) 'Authorization': 'Bearer $token',
+      };
+
+  dynamic _decode(http.Response res) {
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      if (res.body.isEmpty) return null;
+      return jsonDecode(utf8.decode(res.bodyBytes));
+    }
+    String msg = 'Error HTTP ${res.statusCode}';
+    try {
+      final body = jsonDecode(utf8.decode(res.bodyBytes));
+      if (body is Map<String, dynamic> && body['detail'] != null) {
+        msg = body['detail'].toString();
+      }
+    } catch (_) {}
+    throw AamApiException(res.statusCode, msg);
+  }
+
+  Future<(String, AuthUser)> login(String email, String password) async {
+    final res = await _client.post(
+      Uri.parse('$baseUrl/api/auth/login'),
+      headers: _headers(),
+      body: jsonEncode({'email': email, 'password': password}),
+    );
+    final data = _decode(res) as Map<String, dynamic>;
+    final tok = (data['access_token'] ?? '').toString();
+    final user = AuthUser.fromJson(data['user'] as Map<String, dynamic>);
+    token = tok;
+    return (tok, user);
+  }
+
+  Future<AuthUser> me() async {
+    final res = await _client.get(Uri.parse('$baseUrl/api/auth/me'), headers: _headers(jsonBody: false));
+    return AuthUser.fromJson(_decode(res) as Map<String, dynamic>);
+  }
+
+  Future<DashboardSummary> getDashboardSummary({String? date}) async {
+    final uri = Uri.parse('$baseUrl/api/dashboard/summary').replace(
+      queryParameters: {if (date != null && date.isNotEmpty) 'date': date},
+    );
+    final res = await _client.get(uri, headers: _headers(jsonBody: false));
+    return DashboardSummary.fromJson(_decode(res) as Map<String, dynamic>);
+  }
+
+  Future<SchoolSettings> getSettings() async {
+    final res = await _client.get(Uri.parse('$baseUrl/api/settings'), headers: _headers(jsonBody: false));
+    return SchoolSettings.fromJson(_decode(res) as Map<String, dynamic>);
+  }
+
+  Future<SchoolSettings> updateSettings(SchoolSettings settings) async {
+    final res = await _client.put(
+      Uri.parse('$baseUrl/api/settings'),
+      headers: _headers(),
+      body: jsonEncode(settings.toJson()),
+    );
+    return SchoolSettings.fromJson(_decode(res) as Map<String, dynamic>);
+  }
+
+  Future<List<Course>> listCourses() async {
+    final res = await _client.get(Uri.parse('$baseUrl/api/courses'), headers: _headers(jsonBody: false));
+    final list = _decode(res) as List<dynamic>;
+    return list.map((e) => Course.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<Course> createCourse({
+    required String name,
+    required String shift,
+    required int yearLevel,
+    required String division,
+    required String startTime,
+    required int lateToleranceMinutes,
+  }) async {
+    final res = await _client.post(
+      Uri.parse('$baseUrl/api/courses'),
+      headers: _headers(),
+      body: jsonEncode({
+        'name': name,
+        'shift': shift,
+        'year_level': yearLevel,
+        'division': division,
+        'start_time': startTime,
+        'late_tolerance_minutes': lateToleranceMinutes,
+      }),
+    );
+    return Course.fromJson(_decode(res) as Map<String, dynamic>);
+  }
+
+  Future<void> deleteCourse(String id) async {
+    final res = await _client.delete(Uri.parse('$baseUrl/api/courses/$id'), headers: _headers(jsonBody: false));
+    _decode(res);
+  }
+
+  Future<List<Student>> listStudents({String? courseId, String? query, bool unpairedOnly = false}) async {
+    final uri = Uri.parse('$baseUrl/api/students').replace(
+      queryParameters: {
+        if (courseId != null && courseId.isNotEmpty) 'course_id': courseId,
+        if (query != null && query.isNotEmpty) 'q': query,
+        if (unpairedOnly) 'unpaired': 'true',
+      },
+    );
+    final res = await _client.get(uri, headers: _headers(jsonBody: false));
+    final list = _decode(res) as List<dynamic>;
+    return list.map((e) => Student.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<Student> createStudent({
+    required String firstName,
+    required String lastName,
+    required String dni,
+    required String courseId,
+  }) async {
+    final res = await _client.post(
+      Uri.parse('$baseUrl/api/students'),
+      headers: _headers(),
+      body: jsonEncode({
+        'first_name': firstName,
+        'last_name': lastName,
+        'dni': dni,
+        'course_id': courseId,
+      }),
+    );
+    return Student.fromJson(_decode(res) as Map<String, dynamic>);
+  }
+
+  Future<void> deleteStudent(String id) async {
+    final res = await _client.delete(Uri.parse('$baseUrl/api/students/$id'), headers: _headers(jsonBody: false));
+    _decode(res);
+  }
+
+  Future<Student> assignCard({
+    required String studentId,
+    required String nfcUid,
+    required bool forceReassign,
+    String? deviceId,
+  }) async {
+    final res = await _client.put(
+      Uri.parse('$baseUrl/api/students/$studentId/card'),
+      headers: _headers(),
+      body: jsonEncode({
+        'nfc_uid': nfcUid,
+        'force_reassign': forceReassign,
+        'device_id': ?deviceId,
+      }),
+    );
+    return Student.fromJson(_decode(res) as Map<String, dynamic>);
+  }
+
+  Future<void> unlinkCard(String studentId) async {
+    final res = await _client.delete(Uri.parse('$baseUrl/api/students/$studentId/card'), headers: _headers(jsonBody: false));
+    _decode(res);
+  }
+
+  Future<List<Totem>> listTotems() async {
+    final res = await _client.get(Uri.parse('$baseUrl/api/totems'), headers: _headers(jsonBody: false));
+    final list = _decode(res) as List<dynamic>;
+    return list.map((e) => Totem.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<CreatedTotemResponse> createTotem({required String name, required String location}) async {
+    final res = await _client.post(
+      Uri.parse('$baseUrl/api/totems'),
+      headers: _headers(),
+      body: jsonEncode({'name': name, 'location': location}),
+    );
+    return CreatedTotemResponse.fromJson(_decode(res) as Map<String, dynamic>);
+  }
+
+  Future<Totem> updateTotem(String id, {required String name, required String location}) async {
+    final res = await _client.patch(
+      Uri.parse('$baseUrl/api/totems/$id'),
+      headers: _headers(),
+      body: jsonEncode({'name': name, 'location': location}),
+    );
+    return Totem.fromJson(_decode(res) as Map<String, dynamic>);
+  }
+
+  Future<Totem> revokeTotem(String id) async {
+    final res = await _client.post(Uri.parse('$baseUrl/api/totems/$id/revoke'), headers: _headers(jsonBody: false));
+    return Totem.fromJson(_decode(res) as Map<String, dynamic>);
+  }
+
+  Future<Totem> restoreTotem(String id) async {
+    final res = await _client.post(Uri.parse('$baseUrl/api/totems/$id/restore'), headers: _headers(jsonBody: false));
+    return Totem.fromJson(_decode(res) as Map<String, dynamic>);
+  }
+
+  Future<CreatedTotemResponse> rotateTotemKey(String id) async {
+    final res = await _client.post(Uri.parse('$baseUrl/api/totems/$id/rotate-key'), headers: _headers(jsonBody: false));
+    return CreatedTotemResponse.fromJson(_decode(res) as Map<String, dynamic>);
+  }
+
+  Future<Map<String, dynamic>> setTotemMode(String id, String mode, {String? courseId}) async {
+    final res = await _client.post(
+      Uri.parse('$baseUrl/api/totems/$id/mode'),
+      headers: _headers(),
+      body: jsonEncode({'mode': mode, 'course_id': ?courseId}),
+    );
+    return _decode(res) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> simulateScan(String totemId, {String? tagUid, String? dni}) async {
+    final res = await _client.post(
+      Uri.parse('$baseUrl/api/totems/$totemId/simulate-scan'),
+      headers: _headers(),
+      body: jsonEncode({
+        if (tagUid != null && tagUid.isNotEmpty) 'tag_uid': tagUid,
+        if (dni != null && dni.isNotEmpty) 'dni': dni,
+      }),
+    );
+    return _decode(res) as Map<String, dynamic>;
+  }
+
+  Future<List<AttendanceItem>> listAttendance({
+    String? date,
+    String? courseId,
+    String? totemId,
+    String? status,
+    String? source,
+    String? query,
+  }) async {
+    final uri = Uri.parse('$baseUrl/api/attendance').replace(
+      queryParameters: {
+        if (date != null && date.isNotEmpty) 'date': date,
+        if (courseId != null && courseId.isNotEmpty) 'course_id': courseId,
+        if (totemId != null && totemId.isNotEmpty) 'totem_id': totemId,
+        if (status != null && status.isNotEmpty) 'status': status,
+        if (source != null && source.isNotEmpty) 'source': source,
+        if (query != null && query.isNotEmpty) 'q': query,
+      },
+    );
+    final res = await _client.get(uri, headers: _headers(jsonBody: false));
+    final list = _decode(res) as List<dynamic>;
+    return list.map((e) => AttendanceItem.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<AttendanceItem> recordManualAttendance({
+    required String studentId,
+    required String status,
+    String? note,
+  }) async {
+    final res = await _client.post(
+      Uri.parse('$baseUrl/api/attendance/manual'),
+      headers: _headers(),
+      body: jsonEncode({
+        'student_id': studentId,
+        'status': status,
+        'note': ?note,
+      }),
+    );
+    return AttendanceItem.fromJson(_decode(res) as Map<String, dynamic>);
+  }
+
+  Future<AttendanceItem> updateAttendanceStatus(String id, String status, {String? note}) async {
+    final res = await _client.patch(
+      Uri.parse('$baseUrl/api/attendance/$id'),
+      headers: _headers(),
+      body: jsonEncode({'status': status, 'note': ?note}),
+    );
+    return AttendanceItem.fromJson(_decode(res) as Map<String, dynamic>);
+  }
+
+  Future<String> downloadAttendanceCsv({
+    String? date,
+    String? courseId,
+    String? totemId,
+    String? status,
+    String? source,
+    String? query,
+  }) async {
+    final uri = Uri.parse('$baseUrl/api/attendance/export.csv').replace(
+      queryParameters: {
+        if (date != null && date.isNotEmpty) 'date': date,
+        if (courseId != null && courseId.isNotEmpty) 'course_id': courseId,
+        if (totemId != null && totemId.isNotEmpty) 'totem_id': totemId,
+        if (status != null && status.isNotEmpty) 'status': status,
+        if (source != null && source.isNotEmpty) 'source': source,
+        if (query != null && query.isNotEmpty) 'q': query,
+      },
+    );
+    final res = await _client.get(uri, headers: _headers(jsonBody: false));
+    if (res.statusCode != 200) {
+      throw AamApiException(res.statusCode, 'No se pudo exportar CSV');
+    }
+    return utf8.decode(res.bodyBytes);
+  }
+}

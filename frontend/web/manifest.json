@@ -1,0 +1,9 @@
+{
+  "name": "AAM — Automatic Attendance Manager",
+  "short_name": "AAM",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#0D1519",
+  "theme_color": "#0D9488",
+  "description": "Consola operativa de tótems ESP32, vinculación NFC y asistencia automática AAM."
+}
