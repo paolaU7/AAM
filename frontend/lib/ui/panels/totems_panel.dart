@@ -17,12 +17,12 @@ class TotemsPanel extends StatelessWidget {
     final totems = controller.totems;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.fromLTRB(40, 8, 40, 40),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           AamSectionHeader(
-            title: 'Tótems ESP32 y Credenciales',
+            title: 'Tótems y credenciales',
             subtitle: 'Administrá API keys para el firmware viejo (f3ba715), revisá heartbeats y probá lecturas sin hardware.',
             trailing: AamPrimaryButton(
               label: 'Registrar Tótem',
@@ -43,7 +43,10 @@ class TotemsPanel extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Aprovisionamiento del Firmware ESP32 (AAM-Setup)', style: theme.uiText(size: 14, weight: FontWeight.w700)),
+                      Text(
+                        'Aprovisionamiento del Firmware ESP32 (AAM-Setup)',
+                        style: theme.uiText(size: 14, weight: FontWeight.w700),
+                      ),
                       const SizedBox(height: 4),
                       Text(
                         'Al encender sin config (o manteniendo BOOT 3s), el ESP32 levanta la red WiFi "AAM-Setup". '
@@ -152,7 +155,7 @@ class TotemsPanel extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: theme.surface,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AamColors.emerald),
+                  border: Border.all(color: AamColors.primaryLight),
                 ),
                 child: SelectableText(
                   created.apiKey,
@@ -195,7 +198,7 @@ class TotemsPanel extends StatelessWidget {
               children: [
                 SegmentedButton<bool>(
                   segments: const [
-                    ButtonSegment(value: false, label: Text('Tarjeta NFC (SUBE)'), icon: Icon(Icons.nfc_rounded)),
+                    ButtonSegment(value: false, label: Text('Pulsera NFC'), icon: Icon(Icons.nfc_rounded)),
                     ButtonSegment(value: true, label: Text('Teclado DNI'), icon: Icon(Icons.dialpad_rounded)),
                   ],
                   selected: {useDni},
@@ -228,7 +231,7 @@ class TotemsPanel extends StatelessWidget {
                   if (ctx.mounted) {
                     Navigator.pop(ctx);
                     final msg = res['status'] == 'pairing_scanned'
-                        ? 'Tarjeta enviada al panel de vinculación: ${res['card_uid']}'
+                        ? 'Pulsera enviada al panel de vinculación: ${res['card_uid']}'
                         : 'Lectura procesada: ${res['student_name']} (${formatStatusLabel((res['status'] ?? '').toString())})';
                     showAamSnack(context, msg);
                   }
@@ -248,12 +251,7 @@ class TotemsPanel extends StatelessWidget {
 }
 
 class _TotemCard extends StatelessWidget {
-  const _TotemCard({
-    required this.totem,
-    required this.controller,
-    required this.onRotateKey,
-    required this.onSimulate,
-  });
+  const _TotemCard({required this.totem, required this.controller, required this.onRotateKey, required this.onSimulate});
 
   final Totem totem;
   final AamController controller;
@@ -280,13 +278,10 @@ class _TotemCard extends StatelessWidget {
                 width: 46,
                 height: 46,
                 decoration: BoxDecoration(
-                  color: (totem.isRevoked ? AamColors.danger : AamColors.emerald).withValues(alpha: 0.12),
+                  color: (totem.isRevoked ? AamColors.danger : AamColors.primaryLight).withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(
-                  Icons.memory_rounded,
-                  color: totem.isRevoked ? AamColors.danger : AamColors.emerald,
-                ),
+                child: Icon(Icons.memory_rounded, color: totem.isRevoked ? AamColors.danger : AamColors.primaryLight),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -301,9 +296,7 @@ class _TotemCard extends StatelessWidget {
                         Text(totem.name, style: theme.uiText(size: 16, weight: FontWeight.w800)),
                         AamPill(
                           label: totem.isRevoked ? 'Revocado' : (totem.online ? 'Online' : 'Offline'),
-                          color: totem.isRevoked
-                              ? AamColors.danger
-                              : (totem.online ? AamColors.success : theme.textSec),
+                          color: totem.isRevoked ? AamColors.danger : (totem.online ? AamColors.success : theme.textSec),
                         ),
                       ],
                     ),
@@ -342,11 +335,7 @@ class _TotemCard extends StatelessWidget {
                         }
                       },
               ),
-              AamSecondaryButton(
-                label: 'Rotar API Key',
-                icon: Icons.key_rounded,
-                onPressed: onRotateKey,
-              ),
+              AamSecondaryButton(label: 'Rotar API Key', icon: Icons.key_rounded, onPressed: onRotateKey),
               AamSecondaryButton(
                 label: totem.isRevoked ? 'Restaurar' : 'Revocar',
                 icon: totem.isRevoked ? Icons.restore_rounded : Icons.block_rounded,
@@ -355,10 +344,7 @@ class _TotemCard extends StatelessWidget {
                   try {
                     await controller.toggleRevokeTotem(totem);
                     if (context.mounted) {
-                      showAamSnack(
-                        context,
-                        totem.isRevoked ? 'Tótem restaurado.' : 'Tótem revocado.',
-                      );
+                      showAamSnack(context, totem.isRevoked ? 'Tótem restaurado.' : 'Tótem revocado.');
                     }
                   } catch (e) {
                     if (context.mounted) showAamSnack(context, e.toString(), isError: true);

@@ -40,7 +40,7 @@ void LcdDisplay::setMessageState(DisplayState newState, bool inPairing) {
 void LcdDisplay::showIdle() {
     _state = DISP_IDLE;
     _isPairingMode = false;
-    renderLines("AAM ASISTENCIA", "Acerque tarjeta");
+    renderLines("AAM ASISTENCIA", "Acerque pulsera");
 }
 
 void LcdDisplay::showSuccess(const std::string& name, const std::string& status) {
@@ -67,12 +67,12 @@ void LcdDisplay::showError(const std::string& line1, const std::string& line2) {
 void LcdDisplay::showPairingIdle() {
     _state = DISP_PAIRING_IDLE;
     _isPairingMode = true;
-    renderLines("MODO VINCULAR", "Acerque tarjeta");
+    renderLines("MODO VINCULAR", "Acerque pulsera");
 }
 
 void LcdDisplay::showPairingRead(const std::string& uid) {
     setMessageState(DISP_PAIRING_READ, true);
-    renderLines("Tarjeta leida:", uid);
+    renderLines("Pulsera leida:", uid);
 }
 
 void LcdDisplay::showPairingSuccess(const std::string& name) {

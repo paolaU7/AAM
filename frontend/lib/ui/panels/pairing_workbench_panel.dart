@@ -46,9 +46,7 @@ class _PairingWorkbenchPanelState extends State<PairingWorkbenchPanel> {
       if (mounted) {
         showAamSnack(
           context,
-          totem.isPairing
-              ? '${totem.name} pasado a modo Vinculación NFC.'
-              : '${totem.name} vuelto a modo Asistencia.',
+          totem.isPairing ? '${totem.name} pasado a modo Vinculación NFC.' : '${totem.name} vuelto a modo Asistencia.',
         );
       }
     } catch (e) {
@@ -61,14 +59,11 @@ class _PairingWorkbenchPanelState extends State<PairingWorkbenchPanel> {
       if (!totem.isPairing) {
         await widget.controller.toggleTotemMode(totem, courseId: _selectedCourseId);
       }
-      final res = await widget.controller.simulateScan(
-        totem.id,
-        tagUid: _manualUidCtrl.text.trim(),
-      );
+      final res = await widget.controller.simulateScan(totem.id, tagUid: _manualUidCtrl.text.trim());
       final uid = (res['card_uid'] ?? '').toString();
       _manualUidCtrl.text = uid;
       if (mounted) {
-        showAamSnack(context, 'Tarjeta simulada en ${totem.name}: $uid');
+        showAamSnack(context, 'Pulsera simulada en ${totem.name}: $uid');
       }
     } catch (e) {
       if (mounted) showAamSnack(context, e.toString(), isError: true);
@@ -78,42 +73,32 @@ class _PairingWorkbenchPanelState extends State<PairingWorkbenchPanel> {
   Future<void> _vincular(Totem totem, Student student, String uid) async {
     setState(() => _busyPairing = true);
     try {
-      await widget.controller.pairStudentCard(
-        studentId: student.id,
-        cardUid: uid,
-        totemId: totem.id,
-        forceReassign: false,
-      );
+      await widget.controller.pairStudentCard(studentId: student.id, cardUid: uid, totemId: totem.id, forceReassign: false);
       _manualUidCtrl.clear();
       if (mounted) {
-        showAamSnack(context, 'Tarjeta $uid vinculada a ${student.fullName}.');
+        showAamSnack(context, 'Pulsera $uid vinculada a ${student.fullName}.');
       }
     } on AamApiException catch (e) {
       if (e.statusCode == 409 && mounted) {
         final confirmed = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: const Text('Tarjeta ya asignada'),
-            content: Text('${e.message}\n\n¿Querés reasignar esta tarjeta SUBE a ${student.fullName}?'),
+            title: const Text('Pulsera ya asignada'),
+            content: Text('${e.message}\n\n¿Querés reasignar esta pulsera NFC a ${student.fullName}?'),
             actions: [
               TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
               ElevatedButton(
                 onPressed: () => Navigator.pop(ctx, true),
                 style: ElevatedButton.styleFrom(backgroundColor: AamColors.warning, foregroundColor: Colors.white),
-                child: const Text('Reasignar tarjeta'),
+                child: const Text('Reasignar pulsera'),
               ),
             ],
           ),
         );
         if (confirmed == true) {
-          await widget.controller.pairStudentCard(
-            studentId: student.id,
-            cardUid: uid,
-            totemId: totem.id,
-            forceReassign: true,
-          );
+          await widget.controller.pairStudentCard(studentId: student.id, cardUid: uid, totemId: totem.id, forceReassign: true);
           _manualUidCtrl.clear();
-          if (mounted) showAamSnack(context, 'Tarjeta reasignada a ${student.fullName}.');
+          if (mounted) showAamSnack(context, 'Pulsera reasignada a ${student.fullName}.');
         }
       } else if (mounted) {
         showAamSnack(context, e.toString(), isError: true);
@@ -128,7 +113,7 @@ class _PairingWorkbenchPanelState extends State<PairingWorkbenchPanel> {
   Future<void> _unlinkStudent(Student student) async {
     try {
       await widget.controller.unlinkStudentCard(student.id);
-      if (mounted) showAamSnack(context, 'Tarjeta desvinculada de ${student.fullName}.');
+      if (mounted) showAamSnack(context, 'Pulsera desvinculada de ${student.fullName}.');
     } catch (e) {
       if (mounted) showAamSnack(context, e.toString(), isError: true);
     }
@@ -191,13 +176,13 @@ class _PairingWorkbenchPanelState extends State<PairingWorkbenchPanel> {
     final effectiveUid = _manualUidCtrl.text.trim().isNotEmpty ? _manualUidCtrl.text.trim() : liveState.scannedUid;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.fromLTRB(40, 8, 40, 40),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           AamSectionHeader(
-            title: 'Web de Vinculación NFC',
-            subtitle: 'Pasá un tótem ESP32 a modo vinculación, apoyá la tarjeta SUBE y asignala al alumno en tiempo real por SSE.',
+            title: 'Vinculación en vivo',
+            subtitle: 'Pasá un tótem ESP32 a modo vinculación, apoyá la pulsera NFC y asignala al alumno en tiempo real por SSE.',
           ),
           const SizedBox(height: 18),
           Wrap(
@@ -225,11 +210,7 @@ class _PairingWorkbenchPanelState extends State<PairingWorkbenchPanel> {
                     color: activeTotem.isPairing ? null : theme.surface,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(
-                    Icons.nfc_rounded,
-                    color: activeTotem.isPairing ? Colors.white : theme.textSec,
-                    size: 24,
-                  ),
+                  child: Icon(Icons.nfc_rounded, color: activeTotem.isPairing ? Colors.white : theme.textSec, size: 24),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -313,9 +294,7 @@ class _PairingWorkbenchPanelState extends State<PairingWorkbenchPanel> {
                 onPair: selectedStudent == null || effectiveUid.isEmpty
                     ? null
                     : () => _vincular(activeTotem, selectedStudent!, effectiveUid),
-                onUnlink: selectedStudent != null && selectedStudent.hasCard
-                    ? () => _unlinkStudent(selectedStudent!)
-                    : null,
+                onUnlink: selectedStudent != null && selectedStudent.hasCard ? () => _unlinkStudent(selectedStudent!) : null,
               );
 
               if (!twoCols) {
@@ -338,11 +317,7 @@ class _PairingWorkbenchPanelState extends State<PairingWorkbenchPanel> {
 }
 
 class _StationSelectorChip extends StatelessWidget {
-  const _StationSelectorChip({
-    required this.totem,
-    required this.selected,
-    required this.onTap,
-  });
+  const _StationSelectorChip({required this.totem, required this.selected, required this.onTap});
 
   final Totem totem;
   final bool selected;
@@ -357,12 +332,9 @@ class _StationSelectorChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: selected ? AamColors.emerald.withValues(alpha: 0.14) : theme.card,
+          color: selected ? AamColors.primaryLight.withValues(alpha: 0.14) : theme.card,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: selected ? AamColors.emerald : theme.border,
-            width: selected ? 1.6 : 1,
-          ),
+          border: Border.all(color: selected ? AamColors.primaryLight : theme.border, width: selected ? 1.6 : 1),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -375,10 +347,7 @@ class _StationSelectorChip extends StatelessWidget {
                 Text(totem.name, style: theme.uiText(size: 13, weight: FontWeight.w700)),
                 Text(
                   totem.isPairing ? 'Vinculando (${totem.formattedTimer})' : totem.location,
-                  style: theme.uiText(
-                    size: 11,
-                    color: totem.isPairing ? AamColors.cyan : theme.textSec,
-                  ),
+                  style: theme.uiText(size: 11, color: totem.isPairing ? AamColors.cyan : theme.textSec),
                 ),
               ],
             ),
@@ -437,29 +406,24 @@ class _LiveScanColumn extends StatelessWidget {
                 width: double.infinity,
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: totem.isPairing
-                      ? AamColors.cyan.withValues(alpha: 0.08)
-                      : theme.surface,
+                  color: totem.isPairing ? AamColors.cyan.withValues(alpha: 0.08) : theme.surface,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: uid.isNotEmpty ? AamColors.emerald : theme.border,
+                    color: uid.isNotEmpty ? AamColors.primaryLight : theme.border,
                     width: uid.isNotEmpty ? 1.5 : 1,
                   ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'UID DETECTADO',
-                      style: theme.monoText(size: 11, color: theme.textSec, letterSpacing: 1.0),
-                    ),
+                    Text('UID DETECTADO', style: theme.monoText(size: 11, color: theme.textSec, letterSpacing: 1.0)),
                     const SizedBox(height: 6),
                     Text(
                       uid.isNotEmpty
                           ? uid
                           : (totem.isPairing
-                              ? 'Apoyá una tarjeta SUBE en el tótem...'
-                              : 'Activá el switch de Modo Vinculación arriba'),
+                                ? 'Apoyá una pulsera NFC en el tótem...'
+                                : 'Activá el switch de Modo Vinculación arriba'),
                       style: uid.isNotEmpty
                           ? theme.monoText(size: 24, weight: FontWeight.w700, color: theme.accent, letterSpacing: 1.8)
                           : theme.uiText(size: 14, color: theme.textSec),
@@ -479,7 +443,7 @@ class _LiveScanColumn extends StatelessWidget {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'Tarjeta actualmente asignada a ${prev.studentName} (${prev.courseName}, DNI ${prev.dni}). Si vinculás se pedirá reasignación.',
+                                'Pulsera actualmente asignada a ${prev.studentName} (${prev.courseName}, DNI ${prev.dni}). Si vinculás se pedirá reasignación.',
                                 style: theme.uiText(size: 12, weight: FontWeight.w600, color: AamColors.warning),
                               ),
                             ),
@@ -526,7 +490,7 @@ class _LiveScanColumn extends StatelessWidget {
               Text('Historial de la Sesión', style: theme.uiText(size: 15, weight: FontWeight.w800)),
               const SizedBox(height: 10),
               if (history.isEmpty)
-                Text('Todavía no vinculaste tarjetas en esta sesión.', style: theme.uiText(size: 13, color: theme.textSec))
+                Text('Todavía no vinculaste pulseras en esta sesión.', style: theme.uiText(size: 13, color: theme.textSec))
               else
                 for (final h in history.take(6))
                   Padding(
@@ -541,7 +505,7 @@ class _LiveScanColumn extends StatelessWidget {
                             style: theme.uiText(size: 13, weight: FontWeight.w600),
                           ),
                         ),
-                        AamPill(label: h.cardUid, color: AamColors.emerald, mono: true),
+                        AamPill(label: h.cardUid, color: AamColors.primaryLight, mono: true),
                         const SizedBox(width: 8),
                         Text(fmt.format(h.pairedAt), style: theme.monoText(size: 11, color: theme.textSec)),
                       ],
@@ -636,66 +600,70 @@ class _StudentPickerColumn extends StatelessWidget {
                   ),
                 ),
               ),
-              FilterChip(
-                label: const Text('Solo sin tarjeta'),
-                selected: onlyUnpaired,
-                onSelected: onOnlyUnpairedChanged,
-              ),
+              FilterChip(label: const Text('Solo sin pulsera'), selected: onlyUnpaired, onSelected: onOnlyUnpairedChanged),
             ],
           ),
           const SizedBox(height: 12),
           Container(
             height: 290,
             decoration: BoxDecoration(
-              color: theme.surface.withValues(alpha: 0.55),
+              color: Colors.black.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: theme.border),
             ),
             child: students.isEmpty
-                ? Center(child: Text('No hay alumnos con ese filtro.', style: theme.uiText(color: theme.textSec)))
-                : ListView.separated(
-                    padding: const EdgeInsets.all(8),
-                    itemCount: students.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 6),
-                    itemBuilder: (_, idx) {
-                      final st = students[idx];
-                      final selected = selectedStudent?.id == st.id;
-                      return InkWell(
-                        onTap: () => onSelectStudent(st),
-                        borderRadius: BorderRadius.circular(10),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: selected ? AamColors.emerald.withValues(alpha: 0.14) : theme.card,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: selected ? AamColors.emerald : theme.border),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
-                                size: 18,
-                                color: selected ? AamColors.emerald : theme.textSec,
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(st.fullName, style: theme.uiText(size: 13.5, weight: FontWeight.w700)),
-                                    Text('DNI ${st.dni} • ${st.courseName}', style: theme.uiText(size: 11.5, color: theme.textSec)),
-                                  ],
+                ? Center(
+                    child: Text('No hay alumnos con ese filtro.', style: theme.uiText(color: theme.textSec)),
+                  )
+                : Material(
+                    type: MaterialType.transparency,
+                    child: ListView.separated(
+                      padding: const EdgeInsets.all(8),
+                      itemCount: students.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 6),
+                      itemBuilder: (_, idx) {
+                        final st = students[idx];
+                        final selected = selectedStudent?.id == st.id;
+                        return InkWell(
+                          onTap: () => onSelectStudent(st),
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: selected ? AamColors.primaryLight.withValues(alpha: 0.14) : theme.card,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: selected ? AamColors.primaryLight : theme.border),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                                  size: 18,
+                                  color: selected ? AamColors.primaryLight : theme.textSec,
                                 ),
-                              ),
-                              if (st.hasCard)
-                                AamPill(label: st.nfcUid!, color: AamColors.success, mono: true)
-                              else
-                                AamPill(label: 'Sin tarjeta', color: theme.textSec),
-                            ],
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(st.fullName, style: theme.uiText(size: 13.5, weight: FontWeight.w700)),
+                                      Text(
+                                        'DNI ${st.dni} • ${st.courseName}',
+                                        style: theme.uiText(size: 11.5, color: theme.textSec),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (st.hasCard)
+                                  AamPill(label: st.nfcUid!, color: AamColors.success, mono: true)
+                                else
+                                  AamPill(label: 'Sin pulsera', color: theme.textSec),
+                              ],
+                            ),
                           ),
-                        ),
-                      );
-                    },
+                        );
+                      },
+                    ),
                   ),
           ),
           const SizedBox(height: 14),
@@ -706,8 +674,8 @@ class _StudentPickerColumn extends StatelessWidget {
                   label: selectedStudent == null
                       ? 'Seleccioná un alumno'
                       : effectiveUid.isEmpty
-                          ? 'Escaneá o ingresá un UID'
-                          : 'Vincular $effectiveUid a ${selectedStudent?.firstName ?? ''}',
+                      ? 'Escaneá o ingresá un UID'
+                      : 'Vincular $effectiveUid a ${selectedStudent?.firstName ?? ''}',
                   icon: Icons.link_rounded,
                   loading: busy,
                   onPressed: onPair,

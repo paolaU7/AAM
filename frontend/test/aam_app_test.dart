@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:aam_web/core/theme/aam_theme.dart';
 import 'package:aam_web/data/models/aam_models.dart';
 import 'package:aam_web/main.dart';
 import 'package:aam_web/state/aam_controller.dart';
@@ -15,7 +14,6 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    AamThemeController.instance.setDark(false);
   });
 
   testWidgets('Login screen renders AAM branding and demo actions', (tester) async {
@@ -27,8 +25,8 @@ void main() {
     await tester.pumpWidget(AamApp(controller: ctrl));
     await tester.pump();
 
-    expect(find.text('AAM'), findsWidgets);
-    expect(find.text('Consola Operativa'), findsOneWidget);
+    expect(find.bySemanticsLabel('AAM'), findsWidgets);
+    expect(find.text('Hola, equipo.'), findsOneWidget);
     expect(find.text('Ingresar a AAM'), findsOneWidget);
     expect(find.text('Admin Demo'), findsOneWidget);
   });
@@ -106,18 +104,18 @@ void main() {
     await tester.pumpWidget(AamApp(controller: ctrl));
     await tester.pump();
 
-    expect(find.text('Centro de Control AAM'), findsOneWidget);
+    expect(find.text('Hola, Dirección.'), findsOneWidget);
     expect(find.text('Tótem Hall Principal'), findsWidgets);
 
-    await tester.tap(find.text('Web de Vinculación'));
+    await tester.tap(find.text('Vinculación NFC'));
     await tester.pump();
-    expect(find.text('Web de Vinculación NFC'), findsWidgets);
+    expect(find.text('Vinculación en vivo'), findsOneWidget);
     expect(find.text('Camila Sosa'), findsOneWidget);
     expect(find.text('Simular NFC'), findsOneWidget);
 
-    await tester.tap(find.text('Tótems ESP32'));
+    await tester.tap(find.text('Tótems'));
     await tester.pump();
-    expect(find.text('Tótems ESP32 y Credenciales'), findsOneWidget);
+    expect(find.text('Tótems y credenciales'), findsOneWidget);
 
     await tester.tap(find.text('Asistencia'));
     await tester.pump();
@@ -125,6 +123,6 @@ void main() {
 
     await tester.tap(find.text('Alumnos y Ajustes'));
     await tester.pump();
-    expect(find.text('Padrón de Alumnos, Cursos y Reglas'), findsOneWidget);
+    expect(find.text('Alumnos, cursos y reglas'), findsOneWidget);
   });
 }

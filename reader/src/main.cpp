@@ -272,7 +272,7 @@ bool processAttendanceRecord(const std::string& tagUid, const std::string& dni) 
 
         SyncResponse resp = httpClient.syncRecord(record, deviceConfig);
         if (resp.success) {
-            Serial.println("[PAIRING] Tarjeta transmitida al panel.");
+            Serial.println("[PAIRING] Pulsera transmitida al panel.");
             if (!resp.studentName.empty()) {
                 display.showPairingSuccess(resp.studentName);
             } else {
@@ -308,7 +308,7 @@ bool processAttendanceRecord(const std::string& tagUid, const std::string& dni) 
             return true;
         }
     } else if (outcome == SyncOutcome::Rejected) {
-        // El backend no la va a aceptar nunca (p. ej. tarjeta sin alumno):
+        // El backend no la va a aceptar nunca (p. ej. pulsera sin alumno):
         // guardarla como pendiente solo la reenviaría para siempre. Se avisa
         // en pantalla y queda en cuarentena para poder investigarla.
         Serial.printf("[SYNC] Lectura rechazada por el backend (HTTP %d).\n", resp.httpCode);
@@ -555,7 +555,7 @@ void loop() {
         std::string tagUid;
         if (nfcReader.tryReadTag(tagUid)) {
             lastNfcReadTime = millis();
-            Serial.print("\nTarjeta detectada - UID: ");
+            Serial.print("\nPulsera detectada - UID: ");
             Serial.println(maskTail(tagUid).c_str());
             processAttendanceRecord(tagUid, "");
             Serial.println("-----------------------------------");

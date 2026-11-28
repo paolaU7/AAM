@@ -5,7 +5,7 @@
  * @brief Qué hacer con un registro según la respuesta del backend.
  *
  * Antes el flush solo distinguía éxito/fracaso y cortaba ante cualquier
- * fracaso: un registro rechazado definitivamente (p. ej. 422, tarjeta sin
+ * fracaso: un registro rechazado definitivamente (p. ej. 422, pulsera sin
  * alumno) quedaba al frente de la cola y bloqueaba todos los posteriores
  * (plan-correccion-falacias 1.b). La tabla es la de docs/contrato_lector.md §4.
  */

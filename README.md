@@ -1,6 +1,6 @@
 # AAM — Automatic Attendance Manager
 
-Sistema integral de control de asistencia escolar basado en tótems ESP32 (lectura NFC de tarjetas SUBE MIFARE + teclado 3x4 para DNI + buffer offline en LittleFS), backend en **Go + PostgreSQL** y consola web en **Flutter Web** enfocada en la operación de tótems y vinculación NFC en tiempo real.
+Sistema integral de control de asistencia escolar basado en tótems ESP32 (lectura NFC de pulseras NFC + teclado 3x4 para DNI + buffer offline en LittleFS), backend en **Go + PostgreSQL** y consola web en **Flutter Web** enfocada en la operación de tótems y vinculación NFC en tiempo real.
 
 ---
 
@@ -33,7 +33,7 @@ Reutiliza la arquitectura previa al refactor FreeRTOS:
 Cinco módulos enfocados en la operación de hardware y vinculación:
 1. **Centro de Control**: KPIs del día, estado online real de tótems, ingresos en vivo y presentismo por curso.
 2. **Web de Vinculación**: selector de estación, switch Asistencia ↔ Vinculación con contador regresivo, escucha de UID en vivo por SSE, alerta de propietario previo con reasignación confirmada y simulador NFC integrado.
-3. **Tótems ESP32**: alta de dispositivos, entrega única de API Key, guía `AAM-Setup`, rotación/revocación de claves y simulador de tarjetas NFC/DNI.
+3. **Tótems ESP32**: alta de dispositivos, entrega única de API Key, guía `AAM-Setup`, rotación/revocación de claves y simulador de pulseras NFC/DNI.
 4. **Asistencia**: monitor filtrable, corrección rápida de estado, carga manual y exportación CSV.
 5. **Alumnos y Ajustes**: padrón de alumnos, cursos con horarios/tolerancias y configuración general.
 

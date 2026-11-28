@@ -134,7 +134,7 @@ func (s *Server) deviceAttendance(w http.ResponseWriter, r *http.Request) {
 	if s.Hub.IsPairing(totem.ID) {
 		rawTag := strings.TrimSpace(body.TagUID)
 		if rawTag == "" {
-			writeErr(w, domain.NewError(400, "En modo vinculación se requiere acercar una tarjeta NFC (tag_uid)."))
+			writeErr(w, domain.NewError(400, "En modo vinculación se requiere acercar una pulsera NFC (tag_uid)."))
 			return
 		}
 		uid, err := domain.NormalizeNFCUID(rawTag)

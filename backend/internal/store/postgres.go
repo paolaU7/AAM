@@ -413,7 +413,7 @@ func (p *PostgresStore) AssignCard(ctx context.Context, studentID, uid, assigned
 	}
 	if err == nil && prevID != studentID {
 		if !forceReassign {
-			return domain.Student{}, domain.Errorf(409, "La tarjeta %s ya pertenece a %s (DNI %s).", uid, prevName, prevDNI)
+			return domain.Student{}, domain.Errorf(409, "La pulsera %s ya pertenece a %s (DNI %s).", uid, prevName, prevDNI)
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM nfc_cards WHERE nfc_uid = $1`, uid); err != nil {
 			return domain.Student{}, err
@@ -525,7 +525,8 @@ func (p *PostgresStore) GetTotemByID(ctx context.Context, id string) (*domain.To
 	return &t, nil
 }
 
-func (p *PostgresStore) GetTotemByAPIKeyHash(ctx context.Context, hash string) (*domain.Totem, error) {
+func (p *PostgresStore) GetTotemByAPIKey(ctx context.Context, rawKey string) (*domain.Totem, error) {
+	hash := domain.HashAPIKey(rawKey)
 	var t domain.Totem
 	err := p.pool.QueryRow(ctx, `
 		SELECT id, name, location, api_key_hash, api_key_prefix, is_revoked, last_seen_at, created_at
@@ -667,7 +668,7 @@ func (p *PostgresStore) IngestDeviceReading(ctx context.Context, in domain.Devic
 
 	if errors.Is(err, pgx.ErrNoRows) {
 		if in.TagUID != "" {
-			return domain.DeviceIngestResult{}, domain.NewError(422, "Tarjeta SUBE no vinculada a ningún alumno.")
+			return domain.DeviceIngestResult{}, domain.NewError(422, "Pulsera NFC no vinculada a ningún alumno.")
 		}
 		return domain.DeviceIngestResult{}, domain.NewError(422, "DNI no encontrado en el padrón de alumnos.")
 	}

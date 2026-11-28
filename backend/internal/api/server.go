@@ -150,7 +150,7 @@ func (s *Server) requireDeviceAPIKey(next http.Handler) http.Handler {
 			writeErr(w, domain.NewError(401, "Falta la API key del lector."))
 			return
 		}
-		totem, err := s.Store.GetTotemByAPIKeyHash(r.Context(), domain.HashAPIKey(rawKey))
+		totem, err := s.Store.GetTotemByAPIKey(r.Context(), rawKey)
 		if err != nil {
 			writeErr(w, domain.NewError(401, "API key de tótem inválida."))
 			return

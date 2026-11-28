@@ -4,7 +4,7 @@
 #include <string>
 
 /**
- * @brief Enmascara un identificador personal (DNI, UID de tarjeta) antes de
+ * @brief Enmascara un identificador personal (DNI, UID de pulsera) antes de
  * imprimirlo por serial.
  *
  * El monitor serial queda abierto en el banco de pruebas y sus capturas

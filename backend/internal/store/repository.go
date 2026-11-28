@@ -81,7 +81,9 @@ type Repository interface {
 	// Totems
 	ListTotems(ctx context.Context) ([]domain.Totem, error)
 	GetTotemByID(ctx context.Context, id string) (*domain.Totem, error)
-	GetTotemByAPIKeyHash(ctx context.Context, hash string) (*domain.Totem, error)
+	// GetTotemByAPIKey resolves a reader by the raw API key it presents (each store
+	// decides how keys are persisted: hashed for AAM's own schema, plain where required).
+	GetTotemByAPIKey(ctx context.Context, rawKey string) (*domain.Totem, error)
 	CreateTotem(ctx context.Context, name, location string) (domain.CreatedTotem, error)
 	UpdateTotem(ctx context.Context, id, name, location string) (domain.Totem, error)
 	SetTotemRevoked(ctx context.Context, id string, revoked bool) (domain.Totem, error)

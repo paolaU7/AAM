@@ -3,7 +3,13 @@
   "short_name": "AAM",
   "start_url": ".",
   "display": "standalone",
-  "background_color": "#0D1519",
-  "theme_color": "#0D9488",
-  "description": "Consola operativa de tótems ESP32, vinculación NFC y asistencia automática AAM."
+  "background_color": "#0A1128",
+  "theme_color": "#0A1128",
+  "description": "Consola operativa de tótems ESP32, vinculación NFC y asistencia automática AAM.",
+  "icons": [
+    { "src": "icons/Icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/Icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/Icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/Icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
 }

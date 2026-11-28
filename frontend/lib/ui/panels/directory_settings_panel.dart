@@ -21,18 +21,18 @@ class _DirectorySettingsPanelState extends State<DirectorySettingsPanel> {
     final theme = AamThemeController.instance;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.fromLTRB(40, 8, 40, 40),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           AamSectionHeader(
-            title: 'Padrón de Alumnos, Cursos y Reglas',
+            title: 'Alumnos, cursos y reglas',
             subtitle: 'Administrá el alumnado habilitado en los tótems y la tolerancia horaria institucional.',
           ),
           const SizedBox(height: 16),
           SegmentedButton<int>(
             segments: const [
-              ButtonSegment(value: 0, label: Text('Alumnos y Tarjetas'), icon: Icon(Icons.people_outline_rounded)),
+              ButtonSegment(value: 0, label: Text('Alumnos y Pulseras'), icon: Icon(Icons.people_outline_rounded)),
               ButtonSegment(value: 1, label: Text('Cursos'), icon: Icon(Icons.class_outlined)),
               ButtonSegment(value: 2, label: Text('Reglas del Sistema'), icon: Icon(Icons.settings_outlined)),
             ],
@@ -77,18 +77,25 @@ class _StudentsTab extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TextField(controller: firstCtrl, decoration: const InputDecoration(labelText: 'Nombre')),
+                TextField(
+                  controller: firstCtrl,
+                  decoration: const InputDecoration(labelText: 'Nombre'),
+                ),
                 const SizedBox(height: 10),
-                TextField(controller: lastCtrl, decoration: const InputDecoration(labelText: 'Apellido')),
+                TextField(
+                  controller: lastCtrl,
+                  decoration: const InputDecoration(labelText: 'Apellido'),
+                ),
                 const SizedBox(height: 10),
-                TextField(controller: dniCtrl, decoration: const InputDecoration(labelText: 'DNI')),
+                TextField(
+                  controller: dniCtrl,
+                  decoration: const InputDecoration(labelText: 'DNI'),
+                ),
                 const SizedBox(height: 10),
                 DropdownButtonFormField<String>(
                   initialValue: courseId,
                   decoration: const InputDecoration(labelText: 'Curso'),
-                  items: [
-                    for (final c in controller.courses) DropdownMenuItem(value: c.id, child: Text(c.name)),
-                  ],
+                  items: [for (final c in controller.courses) DropdownMenuItem(value: c.id, child: Text(c.name))],
                   onChanged: (v) => setModalState(() => courseId = v ?? courseId),
                 ),
               ],
@@ -152,45 +159,47 @@ class _StudentsTab extends StatelessWidget {
                 DataColumn(label: Text('Alumno')),
                 DataColumn(label: Text('DNI')),
                 DataColumn(label: Text('Curso')),
-                DataColumn(label: Text('Tarjeta SUBE')),
+                DataColumn(label: Text('Pulsera NFC')),
                 DataColumn(label: Text('Acciones')),
               ],
               rows: [
                 for (final s in students)
-                  DataRow(cells: [
-                    DataCell(Text(s.fullName, style: theme.uiText(weight: FontWeight.w700))),
-                    DataCell(Text(s.dni, style: theme.monoText(size: 12))),
-                    DataCell(Text(s.courseName)),
-                    DataCell(
-                      s.hasCard
-                          ? AamPill(label: s.nfcUid!, color: AamColors.success, mono: true)
-                          : AamPill(label: 'Sin vincular', color: theme.textSec),
-                    ),
-                    DataCell(
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (s.hasCard)
-                            IconButton(
-                              tooltip: 'Desvincular tarjeta',
-                              onPressed: () async {
-                                await controller.unlinkStudentCard(s.id);
-                                if (context.mounted) showAamSnack(context, 'Tarjeta desvinculada.');
-                              },
-                              icon: const Icon(Icons.link_off_rounded, size: 18, color: AamColors.warning),
-                            ),
-                          IconButton(
-                            tooltip: 'Eliminar alumno',
-                            onPressed: () async {
-                              await controller.deleteStudent(s.id);
-                              if (context.mounted) showAamSnack(context, 'Alumno eliminado.');
-                            },
-                            icon: const Icon(Icons.delete_outline_rounded, size: 18, color: AamColors.danger),
-                          ),
-                        ],
+                  DataRow(
+                    cells: [
+                      DataCell(Text(s.fullName, style: theme.uiText(weight: FontWeight.w700))),
+                      DataCell(Text(s.dni, style: theme.monoText(size: 12))),
+                      DataCell(Text(s.courseName)),
+                      DataCell(
+                        s.hasCard
+                            ? AamPill(label: s.nfcUid!, color: AamColors.success, mono: true)
+                            : AamPill(label: 'Sin vincular', color: theme.textSec),
                       ),
-                    ),
-                  ]),
+                      DataCell(
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (s.hasCard)
+                              IconButton(
+                                tooltip: 'Desvincular pulsera',
+                                onPressed: () async {
+                                  await controller.unlinkStudentCard(s.id);
+                                  if (context.mounted) showAamSnack(context, 'Pulsera desvinculada.');
+                                },
+                                icon: const Icon(Icons.link_off_rounded, size: 18, color: AamColors.warning),
+                              ),
+                            IconButton(
+                              tooltip: 'Eliminar alumno',
+                              onPressed: () async {
+                                await controller.deleteStudent(s.id);
+                                if (context.mounted) showAamSnack(context, 'Alumno eliminado.');
+                              },
+                              icon: const Icon(Icons.delete_outline_rounded, size: 18, color: AamColors.danger),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
               ],
             ),
           ),
@@ -220,7 +229,10 @@ class _CoursesTab extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Nombre (ej. 5° 1° Mecatrónica)')),
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(labelText: 'Nombre (ej. 5° 1° Mecatrónica)'),
+                ),
                 const SizedBox(height: 10),
                 DropdownButtonFormField<String>(
                   initialValue: shift,
@@ -233,9 +245,15 @@ class _CoursesTab extends StatelessWidget {
                   onChanged: (v) => setModalState(() => shift = v ?? shift),
                 ),
                 const SizedBox(height: 10),
-                TextField(controller: startCtrl, decoration: const InputDecoration(labelText: 'Horario de ingreso (HH:MM)')),
+                TextField(
+                  controller: startCtrl,
+                  decoration: const InputDecoration(labelText: 'Horario de ingreso (HH:MM)'),
+                ),
                 const SizedBox(height: 10),
-                TextField(controller: tolCtrl, decoration: const InputDecoration(labelText: 'Tolerancia tardanza (min)')),
+                TextField(
+                  controller: tolCtrl,
+                  decoration: const InputDecoration(labelText: 'Tolerancia tardanza (min)'),
+                ),
               ],
             ),
           ),
@@ -282,11 +300,7 @@ class _CoursesTab extends StatelessWidget {
             children: [
               Text('Cursos Activos', style: theme.uiText(size: 16, weight: FontWeight.w800)),
               const Spacer(),
-              AamPrimaryButton(
-                label: 'Nuevo Curso',
-                icon: Icons.add_rounded,
-                onPressed: () => _openCreateCourse(context),
-              ),
+              AamPrimaryButton(label: 'Nuevo Curso', icon: Icons.add_rounded, onPressed: () => _openCreateCourse(context)),
             ],
           ),
           const SizedBox(height: 14),
@@ -307,7 +321,7 @@ class _CoursesTab extends StatelessWidget {
                       children: [
                         Text(c.name, style: theme.uiText(size: 14.5, weight: FontWeight.w700)),
                         Text(
-                          'Ingreso ${c.startTime} • Tolerancia ${c.lateToleranceMinutes} min • ${c.pairedCount}/${c.studentCount} tarjetas vinculadas',
+                          'Ingreso ${c.startTime} • Tolerancia ${c.lateToleranceMinutes} min • ${c.pairedCount}/${c.studentCount} pulseras vinculadas',
                           style: theme.uiText(size: 12, color: theme.textSec),
                         ),
                       ],
@@ -391,24 +405,34 @@ class _SettingsTabState extends State<_SettingsTab> {
           children: [
             Text('Parámetros Generales AAM', style: theme.uiText(size: 16, weight: FontWeight.w800)),
             const SizedBox(height: 14),
-            TextField(controller: _nameCtrl, decoration: const InputDecoration(labelText: 'Nombre institucional')),
+            TextField(
+              controller: _nameCtrl,
+              decoration: const InputDecoration(labelText: 'Nombre institucional'),
+            ),
             const SizedBox(height: 12),
-            TextField(controller: _startCtrl, decoration: const InputDecoration(labelText: 'Horario por defecto (HH:MM)')),
+            TextField(
+              controller: _startCtrl,
+              decoration: const InputDecoration(labelText: 'Horario por defecto (HH:MM)'),
+            ),
             const SizedBox(height: 12),
-            TextField(controller: _lateCtrl, decoration: const InputDecoration(labelText: 'Tolerancia tarde (minutos)')),
+            TextField(
+              controller: _lateCtrl,
+              decoration: const InputDecoration(labelText: 'Tolerancia tarde (minutos)'),
+            ),
             const SizedBox(height: 12),
-            TextField(controller: _absCtrl, decoration: const InputDecoration(labelText: 'Ausente con presencia luego de (minutos)')),
+            TextField(
+              controller: _absCtrl,
+              decoration: const InputDecoration(labelText: 'Ausente con presencia luego de (minutos)'),
+            ),
             const SizedBox(height: 12),
-            TextField(controller: _pairCtrl, decoration: const InputDecoration(labelText: 'Timeout de modo vinculación (segundos)')),
+            TextField(
+              controller: _pairCtrl,
+              decoration: const InputDecoration(labelText: 'Timeout de modo vinculación (segundos)'),
+            ),
             const SizedBox(height: 18),
             Align(
               alignment: Alignment.centerLeft,
-              child: AamPrimaryButton(
-                label: 'Guardar Reglas',
-                icon: Icons.save_rounded,
-                loading: _saving,
-                onPressed: _save,
-              ),
+              child: AamPrimaryButton(label: 'Guardar Reglas', icon: Icons.save_rounded, loading: _saving, onPressed: _save),
             ),
           ],
         ),

@@ -1,35 +1,134 @@
 import 'package:flutter/material.dart';
 import '../theme/aam_theme.dart';
 
+/// Tarjeta de vidrio: fondo translúcido, borde degradado y brillo suave
+/// del color de acento (si se pasa uno).
 class AamCard extends StatelessWidget {
   const AamCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(20),
+    this.padding = const EdgeInsets.all(22),
     this.borderColor,
     this.backgroundColor,
+    this.accent,
+    this.onTap,
+    this.radius = 20,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
+
+  /// Color de borde liso (compatibilidad); si hay [accent], gana el acento.
   final Color? borderColor;
   final Color? backgroundColor;
+
+  /// Color de acento: borde degradado + glow, como en las tarjetas del diseño.
+  final Color? accent;
+  final VoidCallback? onTap;
+  final double radius;
 
   @override
   Widget build(BuildContext context) {
     final theme = AamThemeController.instance;
+    final glow = accent ?? (borderColor != null && borderColor != theme.border ? borderColor : null);
+    final br = BorderRadius.circular(radius);
+
+    Widget content = CustomPaint(
+      foregroundPainter: _GradientBorderPainter(radius: radius, accent: glow, fallback: borderColor ?? theme.border),
+      child: Padding(padding: padding, child: child),
+    );
+
+    if (onTap != null) {
+      content = Material(
+        color: Colors.transparent,
+        child: InkWell(borderRadius: br, onTap: onTap, hoverColor: Colors.white.withValues(alpha: 0.03), child: content),
+      );
+    }
+
     return Container(
-      padding: padding,
       decoration: BoxDecoration(
-        color: backgroundColor ?? theme.card,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: borderColor ?? theme.border),
+        borderRadius: br,
+        gradient: backgroundColor == null
+            ? LinearGradient(
+                colors: [Colors.white.withValues(alpha: 0.075), Colors.white.withValues(alpha: 0.035)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              )
+            : null,
+        color: backgroundColor,
+        boxShadow: [
+          if (glow != null) BoxShadow(color: glow.withValues(alpha: 0.18), blurRadius: 26, spreadRadius: -4),
+          BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 24, offset: const Offset(0, 10)),
+        ],
       ),
-      child: child,
+      child: ClipRRect(borderRadius: br, child: content),
     );
   }
 }
 
+class _GradientBorderPainter extends CustomPainter {
+  _GradientBorderPainter({required this.radius, required this.accent, required this.fallback});
+
+  final double radius;
+  final Color? accent;
+  final Color fallback;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final rrect = RRect.fromRectAndRadius(rect.deflate(0.75), Radius.circular(radius));
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = accent != null ? 1.5 : 1;
+    if (accent != null) {
+      paint.shader = LinearGradient(
+        colors: [accent!, accent!.withValues(alpha: 0.35), accent!.withValues(alpha: 0.75)],
+        stops: const [0.0, 0.55, 1.0],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ).createShader(rect);
+    } else {
+      paint.shader = LinearGradient(
+        colors: [Colors.white.withValues(alpha: 0.22), fallback.withValues(alpha: 0.08), Colors.white.withValues(alpha: 0.14)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ).createShader(rect);
+    }
+    canvas.drawRRect(rrect, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _GradientBorderPainter old) =>
+      old.accent != accent || old.radius != radius || old.fallback != fallback;
+}
+
+/// Ícono en círculo lleno con degradé (como los badges del diseño).
+class AamIconBadge extends StatelessWidget {
+  const AamIconBadge({super.key, required this.icon, required this.color, this.size = 54});
+
+  final IconData icon;
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final hsl = HSLColor.fromColor(color);
+    final darker = hsl.withLightness((hsl.lightness - 0.18).clamp(0.0, 1.0)).toColor();
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(colors: [color, darker], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        boxShadow: [BoxShadow(color: color.withValues(alpha: 0.35), blurRadius: 16)],
+      ),
+      child: Icon(icon, color: Colors.white, size: size * 0.48),
+    );
+  }
+}
+
+/// Tarjeta KPI con el layout del diseño: badge circular, título, valor,
+/// descripción en mono y flecha.
 class AamKpiCard extends StatelessWidget {
   const AamKpiCard({
     super.key,
@@ -38,6 +137,7 @@ class AamKpiCard extends StatelessWidget {
     required this.subtitle,
     required this.icon,
     required this.color,
+    this.onTap,
   });
 
   final String label;
@@ -45,34 +145,44 @@ class AamKpiCard extends StatelessWidget {
   final String subtitle;
   final IconData icon;
   final Color color;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = AamThemeController.instance;
     return AamCard(
-      padding: const EdgeInsets.all(18),
-      child: Row(
+      accent: color,
+      onTap: onTap,
+      padding: const EdgeInsets.fromLTRB(24, 22, 20, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.13),
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: Icon(icon, color: color, size: 22),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AamIconBadge(icon: icon, color: color),
+              const Spacer(),
+              Text(value, style: theme.displayText(size: 32)),
+            ],
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: theme.uiText(size: 12, weight: FontWeight.w600, color: theme.textSec)),
-                const SizedBox(height: 2),
-                Text(value, style: theme.uiText(size: 24, weight: FontWeight.w800)),
-                Text(subtitle, style: theme.uiText(size: 11.5, color: theme.textSec), overflow: TextOverflow.ellipsis),
-              ],
-            ),
+          const SizedBox(height: 16),
+          Text(label, style: theme.uiText(size: 17, weight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          const Spacer(),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Text(
+                  subtitle,
+                  style: theme.monoText(size: 12, color: theme.textSec).copyWith(height: 1.5),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(Icons.arrow_forward_rounded, size: 20, color: theme.text.withValues(alpha: 0.85)),
+            ],
           ),
         ],
       ),
@@ -81,13 +191,7 @@ class AamKpiCard extends StatelessWidget {
 }
 
 class AamPill extends StatelessWidget {
-  const AamPill({
-    super.key,
-    required this.label,
-    required this.color,
-    this.icon,
-    this.mono = false,
-  });
+  const AamPill({super.key, required this.label, required this.color, this.icon, this.mono = false});
 
   final String label;
   final Color color;
@@ -98,19 +202,16 @@ class AamPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = AamThemeController.instance;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: color.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (icon != null) ...[
-            Icon(icon, size: 13, color: color),
-            const SizedBox(width: 5),
-          ],
+          if (icon != null) ...[Icon(icon, size: 13, color: color), const SizedBox(width: 5)],
           Text(
             label,
             style: mono
@@ -139,10 +240,7 @@ class _AamLiveDotState extends State<AamLiveDot> with SingleTickerProviderStateM
   @override
   void initState() {
     super.initState();
-    _anim = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1100),
-    );
+    _anim = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
     if (widget.active) {
       _anim.repeat(reverse: true);
     }
@@ -184,7 +282,7 @@ class _AamLiveDotState extends State<AamLiveDot> with SingleTickerProviderStateM
         decoration: BoxDecoration(
           color: col,
           shape: BoxShape.circle,
-          boxShadow: [BoxShadow(color: col.withValues(alpha: 0.6), blurRadius: 6)],
+          boxShadow: [BoxShadow(color: col.withValues(alpha: 0.6), blurRadius: 8)],
         ),
       ),
     );
@@ -192,13 +290,7 @@ class _AamLiveDotState extends State<AamLiveDot> with SingleTickerProviderStateM
 }
 
 class AamPrimaryButton extends StatelessWidget {
-  const AamPrimaryButton({
-    super.key,
-    required this.label,
-    required this.onPressed,
-    this.icon,
-    this.loading = false,
-  });
+  const AamPrimaryButton({super.key, required this.label, required this.onPressed, this.icon, this.loading = false});
 
   final String label;
   final VoidCallback? onPressed;
@@ -207,31 +299,32 @@ class AamPrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = AamThemeController.instance;
     final disabled = onPressed == null || loading;
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: disabled ? null : AamColors.brandGradient,
-        color: disabled ? AamThemeController.instance.border : null,
-        borderRadius: BorderRadius.circular(10),
+        color: disabled ? Colors.white.withValues(alpha: 0.08) : null,
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: disabled
+            ? null
+            : [BoxShadow(color: AamColors.primary.withValues(alpha: 0.45), blurRadius: 18, offset: const Offset(0, 6))],
       ),
       child: ElevatedButton.icon(
         onPressed: disabled ? null : onPressed,
         icon: loading
-            ? const SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-              )
+            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
             : Icon(icon ?? Icons.check_rounded, size: 18),
         label: Text(label),
         style: ElevatedButton.styleFrom(
           backgroundColor: Colors.transparent,
           shadowColor: Colors.transparent,
+          disabledBackgroundColor: Colors.transparent,
           foregroundColor: Colors.white,
-          disabledForegroundColor: AamThemeController.instance.textSec,
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          textStyle: AamThemeController.instance.uiText(size: 13.5, weight: FontWeight.w700),
+          disabledForegroundColor: theme.textSec,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          textStyle: theme.uiText(size: 13.5, weight: FontWeight.w600),
         ),
       ),
     );
@@ -239,13 +332,7 @@ class AamPrimaryButton extends StatelessWidget {
 }
 
 class AamSecondaryButton extends StatelessWidget {
-  const AamSecondaryButton({
-    super.key,
-    required this.label,
-    required this.onPressed,
-    this.icon,
-    this.color,
-  });
+  const AamSecondaryButton({super.key, required this.label, required this.onPressed, this.icon, this.color});
 
   final String label;
   final VoidCallback? onPressed;
@@ -259,23 +346,23 @@ class AamSecondaryButton extends StatelessWidget {
     return OutlinedButton.icon(
       onPressed: onPressed,
       icon: Icon(icon ?? Icons.tune_rounded, size: 17, color: fg),
-      label: Text(label, style: theme.uiText(size: 13, weight: FontWeight.w600, color: fg)),
+      label: Text(
+        label,
+        style: theme.uiText(size: 13, weight: FontWeight.w600, color: fg),
+      ),
       style: OutlinedButton.styleFrom(
-        side: BorderSide(color: color?.withValues(alpha: 0.45) ?? theme.border),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        backgroundColor: Colors.white.withValues(alpha: 0.05),
+        side: BorderSide(color: color?.withValues(alpha: 0.5) ?? theme.border),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
     );
   }
 }
 
+/// Encabezado de sección con título serif grande ("Hola, equipo.").
 class AamSectionHeader extends StatelessWidget {
-  const AamSectionHeader({
-    super.key,
-    required this.title,
-    required this.subtitle,
-    this.trailing,
-  });
+  const AamSectionHeader({super.key, required this.title, required this.subtitle, this.trailing});
 
   final String title;
   final String subtitle;
@@ -284,20 +371,28 @@ class AamSectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = AamThemeController.instance;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+    final narrow = MediaQuery.sizeOf(context).width < 700;
+    final heading = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: theme.uiText(size: 20, weight: FontWeight.w800)),
-              const SizedBox(height: 2),
-              Text(subtitle, style: theme.uiText(size: 13, color: theme.textSec)),
-            ],
-          ),
+        Text(title, style: theme.displayText(size: narrow ? 34 : 50)),
+        const SizedBox(height: 10),
+        Text(
+          subtitle,
+          style: theme.uiText(size: narrow ? 14 : 16.5, color: theme.text.withValues(alpha: 0.9), height: 1.4),
         ),
-        if (trailing != null) ...[const SizedBox(width: 12), trailing!],
+      ],
+    );
+    if (trailing == null) return heading;
+    if (narrow) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading, const SizedBox(height: 16), trailing!]);
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(child: heading),
+        const SizedBox(width: 16),
+        trailing!,
       ],
     );
   }
@@ -305,14 +400,25 @@ class AamSectionHeader extends StatelessWidget {
 
 void showAamSnack(BuildContext context, String message, {bool isError = false}) {
   if (!context.mounted) return;
+  final theme = AamThemeController.instance;
+  final color = isError ? AamColors.danger : AamColors.success;
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: Text(message),
-        backgroundColor: isError ? AamColors.danger : AamColors.emerald,
+        content: Row(
+          children: [
+            Icon(isError ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded, color: color, size: 20),
+            const SizedBox(width: 10),
+            Expanded(child: Text(message, style: theme.uiText(size: 13.5))),
+          ],
+        ),
+        backgroundColor: AamColors.dialogBg,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: color.withValues(alpha: 0.5)),
+        ),
         duration: const Duration(seconds: 3),
       ),
     );
@@ -324,6 +430,7 @@ String formatStatusLabel(String status) {
     'late' => 'Tarde',
     'absent_with_presence' => 'Ausente c/ pres.',
     'absent' => 'Ausente',
+    'non_computable_absence' => 'No computable',
     _ => status,
   };
 }
@@ -334,6 +441,7 @@ Color statusColor(String status) {
     'late' => AamColors.warning,
     'absent_with_presence' => AamColors.info,
     'absent' => AamColors.danger,
+    'non_computable_absence' => AamColors.violet,
     _ => AamColors.darkTextSec,
   };
 }
@@ -343,6 +451,7 @@ String formatSourceLabel(String source) {
     'nfc' => 'NFC',
     'dni' => 'DNI',
     'manual' => 'Manual',
+    'qr' => 'QR',
     _ => source.toUpperCase(),
   };
 }

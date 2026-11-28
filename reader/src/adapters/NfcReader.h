@@ -8,7 +8,7 @@ class NfcReader {
 public:
     // Tamano maximo de UID definido por ISO/IEC 14443-3 (UID triple).
     // El backend solo acepta 4 y 7 bytes, pero el buffer debe cubrir 10 para
-    // que una tarjeta de UID triple no desborde la pila al leerse.
+    // que una pulsera de UID triple no desborde la pila al leerse.
     static constexpr uint8_t kMaxUidBytes = 10;
 
     NfcReader();
@@ -20,8 +20,7 @@ public:
     bool begin();
     
     /**
-     * Intenta leer pasivamente el UID de una tarjeta ISO14443A (MIFARE, como
-     * la SUBE). Solo lee el UID: no lee bloques ni se autentica contra sectores.
+     * Intenta leer pasivamente el UID de una pulsera ISO14443A (MIFARE/NTAG). Solo lee el UID: no lee bloques ni se autentica contra sectores.
      * @param outUid String donde se guardará el UID leído en formato hexadecimal.
      * @return true si se detectó y leyó un UID.
      */

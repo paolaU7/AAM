@@ -68,7 +68,7 @@ func HashAPIKey(raw string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// NormalizeNFCUID validates and canonicalizes MIFARE / SUBE card UIDs (4 or 7 bytes hex).
+// NormalizeNFCUID validates and canonicalizes NFC wristband UIDs (4 or 7 bytes hex).
 func NormalizeNFCUID(raw string) (string, error) {
 	cleaned := strings.ToUpper(strings.TrimSpace(raw))
 	cleaned = strings.NewReplacer(":", "", "-", "", " ", "").Replace(cleaned)
@@ -82,7 +82,7 @@ func NormalizeNFCUID(raw string) (string, error) {
 	case 8, 14:
 		return cleaned, nil
 	case 20:
-		return "", NewError(400, "UID de 10 bytes no soportado; usá tarjetas SUBE / MIFARE de 4 o 7 bytes.")
+		return "", NewError(400, "UID de 10 bytes no soportado; usá pulseras NFC de 4 o 7 bytes.")
 	default:
 		return "", Errorf(400, "Longitud de UID inválida (%d caracteres hex); se aceptan 8 (4 bytes) o 14 (7 bytes).", len(cleaned))
 	}

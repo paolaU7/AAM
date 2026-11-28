@@ -23,7 +23,7 @@ void SerialDisplay::setMessageState(DisplayState newState, bool inPairing) {
 void SerialDisplay::showIdle() {
     _state = DISP_IDLE;
     _isPairingMode = false;
-    printBox("AAM ASISTENCIA", "Acerque su tarjeta o ingrese DNI");
+    printBox("AAM ASISTENCIA", "Acerque su pulsera o ingrese DNI");
 }
 
 void SerialDisplay::showSuccess(const std::string& name, const std::string& status) {
@@ -49,12 +49,12 @@ void SerialDisplay::showError(const std::string& line1, const std::string& line2
 void SerialDisplay::showPairingIdle() {
     _state = DISP_PAIRING_IDLE;
     _isPairingMode = true;
-    printBox("MODO VINCULACION", "Acerque tarjeta para asignar");
+    printBox("MODO VINCULACION", "Acerque pulsera para asignar");
 }
 
 void SerialDisplay::showPairingRead(const std::string& uid) {
     setMessageState(DISP_PAIRING_READ, true);
-    printBox("TARJETA LEIDA (VINCULACION)", "UID: " + uid);
+    printBox("PULSERA LEIDA (VINCULACION)", "UID: " + uid);
 }
 
 void SerialDisplay::showPairingSuccess(const std::string& name) {

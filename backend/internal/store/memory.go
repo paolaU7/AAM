@@ -400,7 +400,7 @@ func (m *MemoryStore) AssignCard(_ context.Context, studentID, uid, assignedBy s
 	if existing, taken := m.cardsByUID[uid]; taken && existing.StudentID != studentID {
 		if !forceReassign {
 			owner := m.students[existing.StudentID]
-			return domain.Student{}, domain.Errorf(409, "La tarjeta %s ya pertenece a %s (DNI %s).", uid, owner.FullName(), owner.DNI)
+			return domain.Student{}, domain.Errorf(409, "La pulsera %s ya pertenece a %s (DNI %s).", uid, owner.FullName(), owner.DNI)
 		}
 		if prevOwner, ok := m.students[existing.StudentID]; ok {
 			prevOwner.NfcUID = nil
@@ -489,7 +489,8 @@ func (m *MemoryStore) GetTotemByID(_ context.Context, id string) (*domain.Totem,
 	return &cp, nil
 }
 
-func (m *MemoryStore) GetTotemByAPIKeyHash(_ context.Context, hash string) (*domain.Totem, error) {
+func (m *MemoryStore) GetTotemByAPIKey(_ context.Context, rawKey string) (*domain.Totem, error) {
+	hash := domain.HashAPIKey(rawKey)
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	for _, t := range m.totems {
@@ -609,7 +610,7 @@ func (m *MemoryStore) IngestDeviceReading(_ context.Context, in domain.DeviceRea
 
 	if student == nil {
 		if in.TagUID != "" {
-			return domain.DeviceIngestResult{}, domain.NewError(422, "Tarjeta SUBE no vinculada a ningún alumno.")
+			return domain.DeviceIngestResult{}, domain.NewError(422, "Pulsera NFC no vinculada a ningún alumno.")
 		}
 		return domain.DeviceIngestResult{}, domain.NewError(422, "DNI no encontrado en el padrón de alumnos.")
 	}

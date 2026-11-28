@@ -32,16 +32,18 @@ class AamApp extends StatelessWidget {
 
   Widget _buildHome() {
     if (controller.restoringSession) {
-      return Scaffold(
-        backgroundColor: AamThemeController.instance.bg,
-        body: const Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AamBrandMark(size: 46, darkSurface: false),
-              SizedBox(height: 20),
-              CircularProgressIndicator(color: AamColors.emerald),
-            ],
+      return const AamBackdrop(
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          body: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AamBrandMark(size: 90),
+                SizedBox(height: 24),
+                CircularProgressIndicator(color: AamColors.primaryLight),
+              ],
+            ),
           ),
         ),
       );

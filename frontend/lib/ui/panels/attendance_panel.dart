@@ -79,8 +79,7 @@ class _AttendancePanelState extends State<AttendancePanel> {
                   isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Alumno'),
                   items: [
-                    for (final s in students)
-                      DropdownMenuItem(value: s.id, child: Text('${s.fullName} (${s.courseName})')),
+                    for (final s in students) DropdownMenuItem(value: s.id, child: Text('${s.fullName} (${s.courseName})')),
                   ],
                   onChanged: (v) => setModalState(() => studentId = v ?? studentId),
                 ),
@@ -136,26 +135,18 @@ class _AttendancePanelState extends State<AttendancePanel> {
     final timeFmt = DateFormat('HH:mm:ss');
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.fromLTRB(40, 8, 40, 40),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           AamSectionHeader(
-            title: 'Monitor de Asistencia',
+            title: 'Monitor de asistencia',
             subtitle: 'Lecturas provenientes de tótems NFC, teclado DNI y carga manual.',
             trailing: Wrap(
               spacing: 10,
               children: [
-                AamSecondaryButton(
-                  label: 'Exportar CSV',
-                  icon: Icons.download_rounded,
-                  onPressed: _exportCsv,
-                ),
-                AamPrimaryButton(
-                  label: 'Carga Manual',
-                  icon: Icons.edit_calendar_rounded,
-                  onPressed: _openManualModal,
-                ),
+                AamSecondaryButton(label: 'Exportar CSV', icon: Icons.download_rounded, onPressed: _exportCsv),
+                AamPrimaryButton(label: 'Carga Manual', icon: Icons.edit_calendar_rounded, onPressed: _openManualModal),
               ],
             ),
           ),
@@ -198,10 +189,22 @@ class _AttendancePanelState extends State<AttendancePanel> {
                     isExpanded: true,
                     decoration: const InputDecoration(labelText: 'Fuente', isDense: true),
                     items: const [
-                      DropdownMenuItem(value: '', child: Text('Todas', overflow: TextOverflow.ellipsis)),
-                      DropdownMenuItem(value: 'nfc', child: Text('NFC', overflow: TextOverflow.ellipsis)),
-                      DropdownMenuItem(value: 'dni', child: Text('DNI', overflow: TextOverflow.ellipsis)),
-                      DropdownMenuItem(value: 'manual', child: Text('Manual', overflow: TextOverflow.ellipsis)),
+                      DropdownMenuItem(
+                        value: '',
+                        child: Text('Todas', overflow: TextOverflow.ellipsis),
+                      ),
+                      DropdownMenuItem(
+                        value: 'nfc',
+                        child: Text('NFC', overflow: TextOverflow.ellipsis),
+                      ),
+                      DropdownMenuItem(
+                        value: 'dni',
+                        child: Text('DNI', overflow: TextOverflow.ellipsis),
+                      ),
+                      DropdownMenuItem(
+                        value: 'manual',
+                        child: Text('Manual', overflow: TextOverflow.ellipsis),
+                      ),
                     ],
                     onChanged: (v) {
                       _source = v ?? '';
@@ -216,11 +219,26 @@ class _AttendancePanelState extends State<AttendancePanel> {
                     isExpanded: true,
                     decoration: const InputDecoration(labelText: 'Estado', isDense: true),
                     items: const [
-                      DropdownMenuItem(value: '', child: Text('Todos', overflow: TextOverflow.ellipsis)),
-                      DropdownMenuItem(value: 'present', child: Text('Presente', overflow: TextOverflow.ellipsis)),
-                      DropdownMenuItem(value: 'late', child: Text('Tarde', overflow: TextOverflow.ellipsis)),
-                      DropdownMenuItem(value: 'absent_with_presence', child: Text('Ausente c/ pres.', overflow: TextOverflow.ellipsis)),
-                      DropdownMenuItem(value: 'absent', child: Text('Ausente', overflow: TextOverflow.ellipsis)),
+                      DropdownMenuItem(
+                        value: '',
+                        child: Text('Todos', overflow: TextOverflow.ellipsis),
+                      ),
+                      DropdownMenuItem(
+                        value: 'present',
+                        child: Text('Presente', overflow: TextOverflow.ellipsis),
+                      ),
+                      DropdownMenuItem(
+                        value: 'late',
+                        child: Text('Tarde', overflow: TextOverflow.ellipsis),
+                      ),
+                      DropdownMenuItem(
+                        value: 'absent_with_presence',
+                        child: Text('Ausente c/ pres.', overflow: TextOverflow.ellipsis),
+                      ),
+                      DropdownMenuItem(
+                        value: 'absent',
+                        child: Text('Ausente', overflow: TextOverflow.ellipsis),
+                      ),
                     ],
                     onChanged: (v) {
                       _status = v ?? '';
@@ -251,7 +269,10 @@ class _AttendancePanelState extends State<AttendancePanel> {
                 ? Padding(
                     padding: const EdgeInsets.all(28),
                     child: Center(
-                      child: Text('No hay registros de asistencia para los filtros seleccionados.', style: theme.uiText(color: theme.textSec)),
+                      child: Text(
+                        'No hay registros de asistencia para los filtros seleccionados.',
+                        style: theme.uiText(color: theme.textSec),
+                      ),
                     ),
                   )
                 : SingleChildScrollView(
@@ -269,35 +290,37 @@ class _AttendancePanelState extends State<AttendancePanel> {
                       ],
                       rows: [
                         for (final AttendanceItem item in items)
-                          DataRow(cells: [
-                            DataCell(Text(timeFmt.format(item.entryTimestamp.toLocal()), style: theme.monoText(size: 12))),
-                            DataCell(Text(item.studentName, style: theme.uiText(weight: FontWeight.w700))),
-                            DataCell(Text(item.studentDni, style: theme.monoText(size: 12))),
-                            DataCell(Text(item.courseName)),
-                            DataCell(Text(item.totemName)),
-                            DataCell(AamPill(label: formatSourceLabel(item.source), color: AamColors.info, mono: true)),
-                            DataCell(AamPill(label: formatStatusLabel(item.status), color: statusColor(item.status))),
-                            DataCell(
-                              PopupMenuButton<String>(
-                                tooltip: 'Cambiar estado',
-                                icon: const Icon(Icons.edit_outlined, size: 18),
-                                onSelected: (next) async {
-                                  try {
-                                    await widget.controller.updateAttendanceStatus(item.id, next);
-                                    if (context.mounted) showAamSnack(context, 'Estado actualizado.');
-                                  } catch (e) {
-                                    if (context.mounted) showAamSnack(context, e.toString(), isError: true);
-                                  }
-                                },
-                                itemBuilder: (_) => const [
-                                  PopupMenuItem(value: 'present', child: Text('Presente')),
-                                  PopupMenuItem(value: 'late', child: Text('Tarde')),
-                                  PopupMenuItem(value: 'absent_with_presence', child: Text('Ausente c/ presencia')),
-                                  PopupMenuItem(value: 'absent', child: Text('Ausente')),
-                                ],
+                          DataRow(
+                            cells: [
+                              DataCell(Text(timeFmt.format(item.entryTimestamp.toLocal()), style: theme.monoText(size: 12))),
+                              DataCell(Text(item.studentName, style: theme.uiText(weight: FontWeight.w700))),
+                              DataCell(Text(item.studentDni, style: theme.monoText(size: 12))),
+                              DataCell(Text(item.courseName)),
+                              DataCell(Text(item.totemName)),
+                              DataCell(AamPill(label: formatSourceLabel(item.source), color: AamColors.info, mono: true)),
+                              DataCell(AamPill(label: formatStatusLabel(item.status), color: statusColor(item.status))),
+                              DataCell(
+                                PopupMenuButton<String>(
+                                  tooltip: 'Cambiar estado',
+                                  icon: const Icon(Icons.edit_outlined, size: 18),
+                                  onSelected: (next) async {
+                                    try {
+                                      await widget.controller.updateAttendanceStatus(item.id, next);
+                                      if (context.mounted) showAamSnack(context, 'Estado actualizado.');
+                                    } catch (e) {
+                                      if (context.mounted) showAamSnack(context, e.toString(), isError: true);
+                                    }
+                                  },
+                                  itemBuilder: (_) => const [
+                                    PopupMenuItem(value: 'present', child: Text('Presente')),
+                                    PopupMenuItem(value: 'late', child: Text('Tarde')),
+                                    PopupMenuItem(value: 'absent_with_presence', child: Text('Ausente c/ presencia')),
+                                    PopupMenuItem(value: 'absent', child: Text('Ausente')),
+                                  ],
+                                ),
                               ),
-                            ),
-                          ]),
+                            ],
+                          ),
                       ],
                     ),
                   ),

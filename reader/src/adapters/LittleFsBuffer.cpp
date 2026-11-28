@@ -180,7 +180,7 @@ bool LittleFsBuffer::loadRecord(const std::string& recordId, AttendanceRecord& o
         return false;
     }
     if (!doc["tag_uid"].is<const char*>() && !doc["dni"].is<const char*>()) {
-        Serial.printf("[Buffer] %s no tiene tarjeta ni DNI.\n", recordId.c_str());
+        Serial.printf("[Buffer] %s no tiene pulsera ni DNI.\n", recordId.c_str());
         return false;
     }
 
