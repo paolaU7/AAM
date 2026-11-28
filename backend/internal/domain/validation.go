@@ -194,3 +194,53 @@ func RandomHex(byteLen int) string {
 	}
 	return string(out)
 }
+
+// CourseName arma el nombre del curso a partir de año y división: (1, 1) -> "1ro 1ra".
+func CourseName(year, division int) string {
+	return fmt.Sprintf("%d%s %d%s", year, yearSuffix(year), division, divisionSuffix(division))
+}
+
+func yearSuffix(n int) string {
+	switch n {
+	case 1, 3:
+		return "ro"
+	case 2:
+		return "do"
+	case 7:
+		return "mo"
+	default:
+		return "to"
+	}
+}
+
+func divisionSuffix(n int) string {
+	switch n {
+	case 1, 3:
+		return "ra"
+	case 2:
+		return "da"
+	case 7:
+		return "ma"
+	default:
+		return "ta"
+	}
+}
+
+var usernameRegex = regexp.MustCompile(`^[a-zA-Z0-9._@-]{3,60}$`)
+
+// ValidateUsername normaliza y valida un nombre de usuario de inicio de sesión.
+func ValidateUsername(raw string) (string, error) {
+	u := strings.ToLower(strings.TrimSpace(raw))
+	if !usernameRegex.MatchString(u) {
+		return "", NewError(400, "El usuario debe tener entre 3 y 60 caracteres, sin espacios (letras, números, punto, guion o @).")
+	}
+	return u, nil
+}
+
+// ValidatePassword exige una longitud mínima razonable.
+func ValidatePassword(p string) error {
+	if len(p) < 8 {
+		return NewError(400, "La contraseña debe tener al menos 8 caracteres.")
+	}
+	return nil
+}

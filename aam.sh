@@ -2,7 +2,9 @@
 # AAM - CLI de desarrollo
 #
 # Uso:
-#   ./aam.sh run              Backend Go (memoria) + Flutter Web en Chrome
+#   ./aam.sh run              Backend Go + Flutter Web en Chrome. Usa Supabase si backend/.env
+#                             tiene AAM_STORAGE=supabase; si no, memoria con datos demo
+#   ./aam.sh run --memory     Fuerza memoria con datos demo (ignora backend/.env)
 #   ./aam.sh run --postgres   Igual, pero con PostgreSQL en Docker (servicio aam-db)
 #   ./aam.sh run --supabase   Igual, pero usando la base de Supabase de backend/.env
 #   ./aam.sh docker           Todo en Docker (db + api + web) via docker compose
@@ -25,7 +27,7 @@ fail()  { echo -e "${c_red}$*${c_off}" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || fail "Falta '$1' en el PATH."; }
 
 usage() {
-  sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 BACKEND_PID=""
@@ -35,6 +37,22 @@ cleanup() {
     kill "$BACKEND_PID" 2>/dev/null || true
     wait "$BACKEND_PID" 2>/dev/null || true
   fi
+}
+
+# Si quedó un backend de una corrida anterior escuchando en el puerto, lo cerramos:
+# si no, el script lo confundiría con el nuevo y el front hablaría con el viejo.
+stop_previous_backend() {
+  curl -fs "http://localhost:$PORT/health" >/dev/null 2>&1 || return 0
+  warn "Ya hay un backend en el puerto $PORT (de una corrida anterior). Cerrándolo..."
+  case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*) taskkill //F //IM aam-server.exe >/dev/null 2>&1 || true ;;
+    *) pkill -f "bin/aam-server" 2>/dev/null || true ;;
+  esac
+  for _ in $(seq 1 20); do
+    curl -fs "http://localhost:$PORT/health" >/dev/null 2>&1 || return 0
+    sleep 0.25
+  done
+  fail "El puerto $PORT sigue ocupado por otro proceso. Cerralo o usá AAM_PORT=otro_puerto ./aam.sh run"
 }
 
 wait_for_backend() {
@@ -48,7 +66,7 @@ wait_for_backend() {
 }
 
 cmd_run() {
-  local storage="memory"
+  local storage=""
   local db_url="postgres://aam:aam_dev_password@localhost:5432/aam?sslmode=disable"
 
   while [[ $# -gt 0 ]]; do
@@ -60,6 +78,15 @@ cmd_run() {
     esac
     shift
   done
+
+  # Sin flag: si backend/.env pide supabase, se usa supabase; si no, memoria.
+  if [[ -z "$storage" ]]; then
+    if grep -qE '^AAM_STORAGE=supabase' "$BACKEND_DIR/.env" 2>/dev/null; then
+      storage="supabase"
+    else
+      storage="memory"
+    fi
+  fi
 
   need go; need flutter; need curl
 
@@ -86,6 +113,8 @@ cmd_run() {
 
   info "[1/3] Compilando backend Go..."
   (cd "$BACKEND_DIR" && go build -o "$bin" ./cmd/aam-server)
+
+  stop_previous_backend
 
   info "[2/3] Iniciando backend en http://localhost:$PORT ..."
   trap cleanup EXIT INT TERM

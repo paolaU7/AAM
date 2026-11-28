@@ -210,7 +210,7 @@ func TestReaderOldContractAndIdempotency(t *testing.T) {
 
 func TestPairingModeSSEAndCardReassignment(t *testing.T) {
 	ts, _, _ := setupTestServer(t)
-	token := loginToken(t, ts.URL, "admin@aam.edu.ar", "admin123")
+	token := loginToken(t, ts.URL, "admin", "12345678")
 	totemID := "30000000-0000-0000-0000-000000000001"
 
 	// Connect SSE client
@@ -308,7 +308,7 @@ func TestPairingModeSSEAndCardReassignment(t *testing.T) {
 
 func TestTotemLifecycleSimulationAndExport(t *testing.T) {
 	ts, _, _ := setupTestServer(t)
-	token := loginToken(t, ts.URL, "admin@aam.edu.ar", "admin123")
+	token := loginToken(t, ts.URL, "admin", "12345678")
 
 	authedReq := func(method, path string, payload any) *http.Response {
 		var buf bytes.Buffer

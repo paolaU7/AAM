@@ -1,10 +1,5 @@
 class AuthUser {
-  const AuthUser({
-    required this.id,
-    required this.email,
-    required this.fullName,
-    required this.role,
-  });
+  const AuthUser({required this.id, required this.email, required this.fullName, required this.role});
 
   final String id;
   final String email;
@@ -12,11 +7,11 @@ class AuthUser {
   final String role;
 
   factory AuthUser.fromJson(Map<String, dynamic> j) => AuthUser(
-        id: (j['id'] ?? '').toString(),
-        email: (j['email'] ?? '').toString(),
-        fullName: (j['full_name'] ?? '').toString(),
-        role: (j['role'] ?? 'operator').toString(),
-      );
+    id: (j['id'] ?? '').toString(),
+    email: (j['email'] ?? '').toString(),
+    fullName: (j['full_name'] ?? '').toString(),
+    role: (j['role'] ?? 'operator').toString(),
+  );
 }
 
 class SchoolSettings {
@@ -35,20 +30,20 @@ class SchoolSettings {
   final int pairingTimeoutSeconds;
 
   factory SchoolSettings.fromJson(Map<String, dynamic> j) => SchoolSettings(
-        institutionName: (j['institution_name'] ?? 'Escuela Técnica AAM').toString(),
-        defaultStartTime: (j['default_start_time'] ?? '07:30').toString(),
-        lateToleranceMinutes: (j['late_tolerance_minutes'] as num?)?.toInt() ?? 15,
-        absentAfterMinutes: (j['absent_after_minutes'] as num?)?.toInt() ?? 60,
-        pairingTimeoutSeconds: (j['pairing_timeout_seconds'] as num?)?.toInt() ?? 600,
-      );
+    institutionName: (j['institution_name'] ?? 'Escuela Técnica AAM').toString(),
+    defaultStartTime: (j['default_start_time'] ?? '07:30').toString(),
+    lateToleranceMinutes: (j['late_tolerance_minutes'] as num?)?.toInt() ?? 15,
+    absentAfterMinutes: (j['absent_after_minutes'] as num?)?.toInt() ?? 60,
+    pairingTimeoutSeconds: (j['pairing_timeout_seconds'] as num?)?.toInt() ?? 600,
+  );
 
   Map<String, dynamic> toJson() => {
-        'institution_name': institutionName,
-        'default_start_time': defaultStartTime,
-        'late_tolerance_minutes': lateToleranceMinutes,
-        'absent_after_minutes': absentAfterMinutes,
-        'pairing_timeout_seconds': pairingTimeoutSeconds,
-      };
+    'institution_name': institutionName,
+    'default_start_time': defaultStartTime,
+    'late_tolerance_minutes': lateToleranceMinutes,
+    'absent_after_minutes': absentAfterMinutes,
+    'pairing_timeout_seconds': pairingTimeoutSeconds,
+  };
 }
 
 class Course {
@@ -62,6 +57,7 @@ class Course {
     required this.lateToleranceMinutes,
     required this.studentCount,
     required this.pairedCount,
+    this.workshopGroupCount = 0,
   });
 
   final String id;
@@ -73,18 +69,20 @@ class Course {
   final int lateToleranceMinutes;
   final int studentCount;
   final int pairedCount;
+  final int workshopGroupCount;
 
   factory Course.fromJson(Map<String, dynamic> j) => Course(
-        id: (j['id'] ?? '').toString(),
-        name: (j['name'] ?? '').toString(),
-        shift: (j['shift'] ?? 'morning').toString(),
-        yearLevel: (j['year_level'] as num?)?.toInt() ?? 1,
-        division: (j['division'] ?? '1').toString(),
-        startTime: (j['start_time'] ?? '07:30').toString(),
-        lateToleranceMinutes: (j['late_tolerance_minutes'] as num?)?.toInt() ?? 15,
-        studentCount: (j['student_count'] as num?)?.toInt() ?? 0,
-        pairedCount: (j['paired_count'] as num?)?.toInt() ?? 0,
-      );
+    id: (j['id'] ?? '').toString(),
+    name: (j['name'] ?? '').toString(),
+    shift: (j['shift'] ?? 'morning').toString(),
+    yearLevel: (j['year_level'] as num?)?.toInt() ?? 1,
+    division: (j['division'] ?? '1').toString(),
+    startTime: (j['start_time'] ?? '07:30').toString(),
+    lateToleranceMinutes: (j['late_tolerance_minutes'] as num?)?.toInt() ?? 15,
+    studentCount: (j['student_count'] as num?)?.toInt() ?? 0,
+    pairedCount: (j['paired_count'] as num?)?.toInt() ?? 0,
+    workshopGroupCount: (j['workshop_group_count'] as num?)?.toInt() ?? 0,
+  );
 }
 
 class Student {
@@ -96,6 +94,8 @@ class Student {
     required this.courseId,
     required this.courseName,
     this.nfcUid,
+    this.workshopGroupId,
+    this.workshopGroupName = '',
     this.isActive = true,
   });
 
@@ -106,21 +106,28 @@ class Student {
   final String courseId;
   final String courseName;
   final String? nfcUid;
+
+  /// Grupo de taller del alumno (opcional, como máximo uno y de su propio curso).
+  final String? workshopGroupId;
+  final String workshopGroupName;
   final bool isActive;
 
   String get fullName => '$firstName $lastName'.trim();
   bool get hasCard => nfcUid != null && nfcUid!.isNotEmpty;
+  bool get hasWorkshopGroup => workshopGroupId != null && workshopGroupId!.isNotEmpty;
 
   factory Student.fromJson(Map<String, dynamic> j) => Student(
-        id: (j['id'] ?? '').toString(),
-        firstName: (j['first_name'] ?? '').toString(),
-        lastName: (j['last_name'] ?? '').toString(),
-        dni: (j['dni'] ?? '').toString(),
-        courseId: (j['course_id'] ?? '').toString(),
-        courseName: (j['course_name'] ?? '').toString(),
-        nfcUid: j['nfc_uid']?.toString(),
-        isActive: j['is_active'] as bool? ?? true,
-      );
+    id: (j['id'] ?? '').toString(),
+    firstName: (j['first_name'] ?? '').toString(),
+    lastName: (j['last_name'] ?? '').toString(),
+    dni: (j['dni'] ?? '').toString(),
+    courseId: (j['course_id'] ?? '').toString(),
+    courseName: (j['course_name'] ?? '').toString(),
+    nfcUid: j['nfc_uid']?.toString(),
+    workshopGroupId: j['workshop_group_id']?.toString(),
+    workshopGroupName: (j['workshop_group_name'] ?? '').toString(),
+    isActive: j['is_active'] as bool? ?? true,
+  );
 }
 
 class Totem {
@@ -157,17 +164,17 @@ class Totem {
   }
 
   factory Totem.fromJson(Map<String, dynamic> j) => Totem(
-        id: (j['id'] ?? '').toString(),
-        name: (j['name'] ?? '').toString(),
-        location: (j['location'] ?? '').toString(),
-        apiKeyPrefix: (j['api_key_prefix'] ?? '').toString(),
-        isRevoked: j['is_revoked'] as bool? ?? false,
-        lastSeenAt: j['last_seen_at'] != null ? DateTime.tryParse(j['last_seen_at'].toString()) : null,
-        online: j['online'] as bool? ?? false,
-        mode: (j['mode'] ?? 'attendance').toString(),
-        timeoutSeconds: (j['timeout_seconds'] as num?)?.toInt() ?? 0,
-        todayScans: (j['today_scans'] as num?)?.toInt() ?? 0,
-      );
+    id: (j['id'] ?? '').toString(),
+    name: (j['name'] ?? '').toString(),
+    location: (j['location'] ?? '').toString(),
+    apiKeyPrefix: (j['api_key_prefix'] ?? '').toString(),
+    isRevoked: j['is_revoked'] as bool? ?? false,
+    lastSeenAt: j['last_seen_at'] != null ? DateTime.tryParse(j['last_seen_at'].toString()) : null,
+    online: j['online'] as bool? ?? false,
+    mode: (j['mode'] ?? 'attendance').toString(),
+    timeoutSeconds: (j['timeout_seconds'] as num?)?.toInt() ?? 0,
+    todayScans: (j['today_scans'] as num?)?.toInt() ?? 0,
+  );
 }
 
 class CreatedTotemResponse {
@@ -176,10 +183,8 @@ class CreatedTotemResponse {
   final Totem totem;
   final String apiKey;
 
-  factory CreatedTotemResponse.fromJson(Map<String, dynamic> j) => CreatedTotemResponse(
-        totem: Totem.fromJson(j['totem'] as Map<String, dynamic>),
-        apiKey: (j['api_key'] ?? '').toString(),
-      );
+  factory CreatedTotemResponse.fromJson(Map<String, dynamic> j) =>
+      CreatedTotemResponse(totem: Totem.fromJson(j['totem'] as Map<String, dynamic>), apiKey: (j['api_key'] ?? '').toString());
 }
 
 class AttendanceItem {
@@ -214,20 +219,20 @@ class AttendanceItem {
   final String note;
 
   factory AttendanceItem.fromJson(Map<String, dynamic> j) => AttendanceItem(
-        id: (j['id'] ?? '').toString(),
-        studentId: (j['student_id'] ?? '').toString(),
-        studentName: (j['student_name'] ?? '').toString(),
-        studentDni: (j['student_dni'] ?? '').toString(),
-        courseId: (j['course_id'] ?? '').toString(),
-        courseName: (j['course_name'] ?? '').toString(),
-        totemId: j['totem_id']?.toString(),
-        totemName: (j['totem_name'] ?? 'Tótem').toString(),
-        status: (j['status'] ?? 'present').toString(),
-        source: (j['source'] ?? 'nfc').toString(),
-        entryTimestamp: DateTime.tryParse((j['entry_timestamp'] ?? '').toString()) ?? DateTime.now(),
-        attendanceDate: (j['attendance_date'] ?? '').toString(),
-        note: (j['note'] ?? '').toString(),
-      );
+    id: (j['id'] ?? '').toString(),
+    studentId: (j['student_id'] ?? '').toString(),
+    studentName: (j['student_name'] ?? '').toString(),
+    studentDni: (j['student_dni'] ?? '').toString(),
+    courseId: (j['course_id'] ?? '').toString(),
+    courseName: (j['course_name'] ?? '').toString(),
+    totemId: j['totem_id']?.toString(),
+    totemName: (j['totem_name'] ?? 'Tótem').toString(),
+    status: (j['status'] ?? 'present').toString(),
+    source: (j['source'] ?? 'nfc').toString(),
+    entryTimestamp: DateTime.tryParse((j['entry_timestamp'] ?? '').toString()) ?? DateTime.now(),
+    attendanceDate: (j['attendance_date'] ?? '').toString(),
+    note: (j['note'] ?? '').toString(),
+  );
 }
 
 class CourseStat {
@@ -248,13 +253,13 @@ class CourseStat {
   final int absent;
 
   factory CourseStat.fromJson(Map<String, dynamic> j) => CourseStat(
-        courseId: (j['course_id'] ?? '').toString(),
-        courseName: (j['course_name'] ?? '').toString(),
-        total: (j['total'] as num?)?.toInt() ?? 0,
-        present: (j['present'] as num?)?.toInt() ?? 0,
-        late: (j['late'] as num?)?.toInt() ?? 0,
-        absent: (j['absent'] as num?)?.toInt() ?? 0,
-      );
+    courseId: (j['course_id'] ?? '').toString(),
+    courseName: (j['course_name'] ?? '').toString(),
+    total: (j['total'] as num?)?.toInt() ?? 0,
+    present: (j['present'] as num?)?.toInt() ?? 0,
+    late: (j['late'] as num?)?.toInt() ?? 0,
+    absent: (j['absent'] as num?)?.toInt() ?? 0,
+  );
 }
 
 class DashboardSummary {
@@ -285,31 +290,26 @@ class DashboardSummary {
   final List<AttendanceItem> recentRecords;
 
   factory DashboardSummary.fromJson(Map<String, dynamic> j) => DashboardSummary(
-        date: (j['date'] ?? '').toString(),
-        totalStudents: (j['total_students'] as num?)?.toInt() ?? 0,
-        pairedStudents: (j['paired_students'] as num?)?.toInt() ?? 0,
-        presentCount: (j['present_count'] as num?)?.toInt() ?? 0,
-        lateCount: (j['late_count'] as num?)?.toInt() ?? 0,
-        absentCount: (j['absent_count'] as num?)?.toInt() ?? 0,
-        totalTotems: (j['total_totems'] as num?)?.toInt() ?? 0,
-        onlineTotems: (j['online_totems'] as num?)?.toInt() ?? 0,
-        pairingTotems: (j['pairing_totems'] as num?)?.toInt() ?? 0,
-        courseBreakdown: ((j['course_breakdown'] as List?) ?? const [])
-            .map((e) => CourseStat.fromJson(e as Map<String, dynamic>))
-            .toList(),
-        recentRecords: ((j['recent_records'] as List?) ?? const [])
-            .map((e) => AttendanceItem.fromJson(e as Map<String, dynamic>))
-            .toList(),
-      );
+    date: (j['date'] ?? '').toString(),
+    totalStudents: (j['total_students'] as num?)?.toInt() ?? 0,
+    pairedStudents: (j['paired_students'] as num?)?.toInt() ?? 0,
+    presentCount: (j['present_count'] as num?)?.toInt() ?? 0,
+    lateCount: (j['late_count'] as num?)?.toInt() ?? 0,
+    absentCount: (j['absent_count'] as num?)?.toInt() ?? 0,
+    totalTotems: (j['total_totems'] as num?)?.toInt() ?? 0,
+    onlineTotems: (j['online_totems'] as num?)?.toInt() ?? 0,
+    pairingTotems: (j['pairing_totems'] as num?)?.toInt() ?? 0,
+    courseBreakdown: ((j['course_breakdown'] as List?) ?? const [])
+        .map((e) => CourseStat.fromJson(e as Map<String, dynamic>))
+        .toList(),
+    recentRecords: ((j['recent_records'] as List?) ?? const [])
+        .map((e) => AttendanceItem.fromJson(e as Map<String, dynamic>))
+        .toList(),
+  );
 }
 
 class PreviousOwnerInfo {
-  const PreviousOwnerInfo({
-    required this.studentId,
-    required this.studentName,
-    required this.dni,
-    required this.courseName,
-  });
+  const PreviousOwnerInfo({required this.studentId, required this.studentName, required this.dni, required this.courseName});
 
   final String studentId;
   final String studentName;
@@ -317,19 +317,15 @@ class PreviousOwnerInfo {
   final String courseName;
 
   factory PreviousOwnerInfo.fromJson(Map<String, dynamic> j) => PreviousOwnerInfo(
-        studentId: (j['student_id'] ?? '').toString(),
-        studentName: (j['student_name'] ?? '').toString(),
-        dni: (j['dni'] ?? '').toString(),
-        courseName: (j['course_name'] ?? '').toString(),
-      );
+    studentId: (j['student_id'] ?? '').toString(),
+    studentName: (j['student_name'] ?? '').toString(),
+    dni: (j['dni'] ?? '').toString(),
+    courseName: (j['course_name'] ?? '').toString(),
+  );
 }
 
 class LiveScanState {
-  LiveScanState({
-    this.scannedUid = '',
-    this.previousOwner,
-    this.scannedAt,
-  });
+  LiveScanState({this.scannedUid = '', this.previousOwner, this.scannedAt});
 
   String scannedUid;
   PreviousOwnerInfo? previousOwner;
@@ -350,4 +346,59 @@ class PairingHistoryEntry {
   final String courseName;
   final String cardUid;
   final DateTime pairedAt;
+}
+
+/// Cuenta de usuario del panel. role: 'admin' (dirección) u 'operator' (preceptor).
+class Account {
+  const Account({
+    required this.id,
+    required this.username,
+    required this.fullName,
+    required this.role,
+    required this.isActive,
+    required this.courseIds,
+  });
+
+  final String id;
+  final String username;
+  final String fullName;
+  final String role;
+  final bool isActive;
+  final List<String> courseIds;
+
+  bool get isAdmin => role == 'admin';
+
+  factory Account.fromJson(Map<String, dynamic> j) => Account(
+    id: (j['id'] ?? '').toString(),
+    username: (j['username'] ?? '').toString(),
+    fullName: (j['full_name'] ?? '').toString(),
+    role: (j['role'] ?? 'operator').toString(),
+    isActive: j['is_active'] as bool? ?? true,
+    courseIds: [for (final c in (j['course_ids'] as List<dynamic>? ?? const [])) c.toString()],
+  );
+}
+
+/// Grupo de taller de un curso (Taller A, Taller B...).
+class WorkshopGroup {
+  const WorkshopGroup({
+    required this.id,
+    required this.courseId,
+    required this.label,
+    required this.name,
+    required this.studentCount,
+  });
+
+  final String id;
+  final String courseId;
+  final String label;
+  final String name;
+  final int studentCount;
+
+  factory WorkshopGroup.fromJson(Map<String, dynamic> j) => WorkshopGroup(
+    id: (j['id'] ?? '').toString(),
+    courseId: (j['course_id'] ?? '').toString(),
+    label: (j['label'] ?? '').toString(),
+    name: (j['name'] ?? '').toString(),
+    studentCount: (j['student_count'] as num?)?.toInt() ?? 0,
+  );
 }

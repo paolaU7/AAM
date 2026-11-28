@@ -50,24 +50,24 @@ const (
 var demoUsers = []demoUser{
 	{
 		ID:       "00000000-0000-0000-0000-000000000001",
-		Email:    "admin@aam.edu.ar",
-		Password: "admin123",
+		Email:    "admin",
+		Password: "12345678",
 		FullName: "Dirección AAM",
 		Role:     "admin",
 	},
 	{
 		ID:       "00000000-0000-0000-0000-000000000002",
-		Email:    "preceptor@aam.edu.ar",
-		Password: "preceptor123",
+		Email:    "prece",
+		Password: "12345678",
 		FullName: "Ana Preceptora",
 		Role:     "operator",
 	},
 }
 
 var demoCourses = []demoCourse{
-	{ID: "10000000-0000-0000-0000-000000000001", Name: "4° 1° Programación", Shift: "morning", YearLevel: 4, Division: "1", StartTime: "07:30", TolMin: 15},
-	{ID: "10000000-0000-0000-0000-000000000002", Name: "5° 2° Electrónica", Shift: "morning", YearLevel: 5, Division: "2", StartTime: "07:30", TolMin: 15},
-	{ID: "10000000-0000-0000-0000-000000000003", Name: "6° 1° Informática", Shift: "afternoon", YearLevel: 6, Division: "1", StartTime: "13:15", TolMin: 15},
+	{ID: "10000000-0000-0000-0000-000000000001", Name: "4to 1ra", Shift: "morning", YearLevel: 4, Division: "1", StartTime: "07:30", TolMin: 15},
+	{ID: "10000000-0000-0000-0000-000000000002", Name: "5to 2da", Shift: "morning", YearLevel: 5, Division: "2", StartTime: "07:30", TolMin: 15},
+	{ID: "10000000-0000-0000-0000-000000000003", Name: "6to 1ra", Shift: "afternoon", YearLevel: 6, Division: "1", StartTime: "13:15", TolMin: 15},
 }
 
 var demoStudents = []demoStudent{

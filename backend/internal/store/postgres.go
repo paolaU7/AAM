@@ -191,6 +191,7 @@ func (p *PostgresStore) ListCourses(ctx context.Context) ([]domain.Course, error
 		SELECT c.id, c.name, c.shift, c.year_level, c.division, c.start_time, c.late_tolerance_minutes,
 		       COUNT(s.id) FILTER (WHERE s.is_active),
 		       COUNT(nc.id) FILTER (WHERE s.is_active),
+		       (SELECT COUNT(*) FROM workshop_groups wg WHERE wg.course_id = c.id),
 		       c.is_active, c.created_at
 		FROM courses c
 		LEFT JOIN students s ON s.course_id = c.id
@@ -206,7 +207,7 @@ func (p *PostgresStore) ListCourses(ctx context.Context) ([]domain.Course, error
 	out := make([]domain.Course, 0)
 	for rows.Next() {
 		var c domain.Course
-		if err := rows.Scan(&c.ID, &c.Name, &c.Shift, &c.YearLevel, &c.Division, &c.StartTime, &c.LateToleranceMinutes, &c.StudentCount, &c.PairedCount, &c.IsActive, &c.CreatedAt); err != nil {
+		if err := rows.Scan(&c.ID, &c.Name, &c.Shift, &c.YearLevel, &c.Division, &c.StartTime, &c.LateToleranceMinutes, &c.StudentCount, &c.PairedCount, &c.WorkshopGroupCount, &c.IsActive, &c.CreatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, c)
@@ -231,7 +232,7 @@ func (p *PostgresStore) CreateCourse(ctx context.Context, in CreateCourseInput) 
 		RETURNING created_at
 	`, c.ID, c.Name, c.Shift, c.YearLevel, c.Division, c.StartTime, c.LateToleranceMinutes).Scan(&c.CreatedAt)
 	if isUniqueViolation(err) {
-		return domain.Course{}, domain.NewError(409, "Ya existe un curso con ese nombre.")
+		return domain.Course{}, domain.Errorf(409, "Ya existe el curso %s.", c.Name)
 	}
 	return c, err
 }
@@ -252,10 +253,11 @@ func (p *PostgresStore) DeleteCourse(ctx context.Context, id string) error {
 
 func (p *PostgresStore) ListStudents(ctx context.Context, courseID, search string, onlyUnpaired bool) ([]domain.Student, error) {
 	query := `
-		SELECT s.id, s.first_name, s.last_name, s.dni, s.course_id, c.name, nc.nfc_uid, s.is_active, s.created_at
+		SELECT s.id, s.first_name, s.last_name, s.dni, s.course_id, c.name, nc.nfc_uid, wg.id, COALESCE('Taller ' || wg.label, ''), s.is_active, s.created_at
 		FROM students s
 		JOIN courses c ON c.id = s.course_id
 		LEFT JOIN nfc_cards nc ON nc.student_id = s.id
+		LEFT JOIN workshop_groups wg ON wg.id = s.workshop_group_id
 		WHERE 1=1
 	`
 	args := make([]any, 0, 3)
@@ -284,7 +286,7 @@ func (p *PostgresStore) ListStudents(ctx context.Context, courseID, search strin
 	out := make([]domain.Student, 0)
 	for rows.Next() {
 		var st domain.Student
-		if err := rows.Scan(&st.ID, &st.FirstName, &st.LastName, &st.DNI, &st.CourseID, &st.CourseName, &st.NfcUID, &st.IsActive, &st.CreatedAt); err != nil {
+		if err := rows.Scan(&st.ID, &st.FirstName, &st.LastName, &st.DNI, &st.CourseID, &st.CourseName, &st.NfcUID, &st.WorkshopGroupID, &st.WorkshopGroupName, &st.IsActive, &st.CreatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, st)
@@ -295,12 +297,13 @@ func (p *PostgresStore) ListStudents(ctx context.Context, courseID, search strin
 func (p *PostgresStore) GetStudentByID(ctx context.Context, id string) (*domain.Student, error) {
 	var st domain.Student
 	err := p.pool.QueryRow(ctx, `
-		SELECT s.id, s.first_name, s.last_name, s.dni, s.course_id, c.name, nc.nfc_uid, s.is_active, s.created_at
+		SELECT s.id, s.first_name, s.last_name, s.dni, s.course_id, c.name, nc.nfc_uid, wg.id, COALESCE('Taller ' || wg.label, ''), s.is_active, s.created_at
 		FROM students s
 		JOIN courses c ON c.id = s.course_id
 		LEFT JOIN nfc_cards nc ON nc.student_id = s.id
+		LEFT JOIN workshop_groups wg ON wg.id = s.workshop_group_id
 		WHERE s.id = $1
-	`, id).Scan(&st.ID, &st.FirstName, &st.LastName, &st.DNI, &st.CourseID, &st.CourseName, &st.NfcUID, &st.IsActive, &st.CreatedAt)
+	`, id).Scan(&st.ID, &st.FirstName, &st.LastName, &st.DNI, &st.CourseID, &st.CourseName, &st.NfcUID, &st.WorkshopGroupID, &st.WorkshopGroupName, &st.IsActive, &st.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, domain.NewError(404, "Alumno no encontrado.")
 	}
@@ -335,7 +338,8 @@ func (p *PostgresStore) CreateStudent(ctx context.Context, in CreateStudentInput
 func (p *PostgresStore) UpdateStudent(ctx context.Context, id string, in UpdateStudentInput) (domain.Student, error) {
 	tag, err := p.pool.Exec(ctx, `
 		UPDATE students
-		SET first_name = $2, last_name = $3, dni = $4, course_id = $5, is_active = $6
+		SET first_name = $2, last_name = $3, dni = $4, course_id = $5, is_active = $6,
+		    workshop_group_id = CASE WHEN course_id = $5 THEN workshop_group_id ELSE NULL END
 		WHERE id = $1
 	`, id, in.FirstName, in.LastName, in.DNI, in.CourseID, in.IsActive)
 	if isUniqueViolation(err) {

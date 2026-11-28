@@ -455,3 +455,93 @@ String formatSourceLabel(String source) {
     _ => source.toUpperCase(),
   };
 }
+
+/// Diálogo de confirmación con el estilo del sistema. Devuelve true si se confirma.
+Future<bool> showAamConfirm(
+  BuildContext context, {
+  required String title,
+  required String message,
+  String confirmLabel = 'Confirmar',
+  bool danger = false,
+}) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: SizedBox(width: 420, child: Text(message)),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+        ElevatedButton(
+          style: danger ? ElevatedButton.styleFrom(backgroundColor: AamColors.danger, foregroundColor: Colors.white) : null,
+          onPressed: () => Navigator.pop(ctx, true),
+          child: Text(confirmLabel),
+        ),
+      ],
+    ),
+  );
+  return ok ?? false;
+}
+
+/// Título de bloque dentro de una tarjeta, con subtítulo opcional y acciones a la derecha.
+class AamCardHeader extends StatelessWidget {
+  const AamCardHeader({super.key, required this.title, this.subtitle, this.actions = const []});
+
+  final String title;
+  final String? subtitle;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = AamThemeController.instance;
+    return Wrap(
+      spacing: 12,
+      runSpacing: 12,
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: theme.displayText(size: 24)),
+              if (subtitle != null) ...[
+                const SizedBox(height: 4),
+                Text(subtitle!, style: theme.uiText(size: 13, color: theme.textSec, height: 1.4)),
+              ],
+            ],
+          ),
+        ),
+        if (actions.isNotEmpty) Wrap(spacing: 10, runSpacing: 10, children: actions),
+      ],
+    );
+  }
+}
+
+/// Crea los TextEditingController de un diálogo y los libera recién cuando el
+/// diálogo desaparece del árbol (después de su animación de cierre).
+/// Liberarlos apenas termina showDialog rompe el árbol de widgets en debug.
+class AamTextControllers extends StatefulWidget {
+  const AamTextControllers({super.key, required this.initialTexts, required this.builder});
+
+  final List<String> initialTexts;
+  final Widget Function(BuildContext context, List<TextEditingController> controllers) builder;
+
+  @override
+  State<AamTextControllers> createState() => _AamTextControllersState();
+}
+
+class _AamTextControllersState extends State<AamTextControllers> {
+  late final List<TextEditingController> _controllers = [for (final t in widget.initialTexts) TextEditingController(text: t)];
+
+  @override
+  void dispose() {
+    for (final c in _controllers) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _controllers);
+}

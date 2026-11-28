@@ -28,7 +28,7 @@ void main() {
     expect(find.bySemanticsLabel('AAM'), findsWidgets);
     expect(find.text('Hola, equipo.'), findsOneWidget);
     expect(find.text('Ingresar a AAM'), findsOneWidget);
-    expect(find.text('Admin Demo'), findsOneWidget);
+    expect(find.text('Acceso rápido de desarrollo'), findsNothing);
   });
 
   testWidgets('Authenticated shell switches across all 5 operational panels without overflow', (tester) async {
@@ -38,12 +38,7 @@ void main() {
 
     final ctrl = AamController()
       ..restoringSession = false
-      ..currentUser = const AuthUser(
-        id: '1',
-        email: 'admin@aam.edu.ar',
-        fullName: 'Dirección AAM',
-        role: 'admin',
-      )
+      ..currentUser = const AuthUser(id: '1', email: 'admin@aam.edu.ar', fullName: 'Dirección AAM', role: 'admin')
       ..settings = const SchoolSettings(
         institutionName: 'Escuela Técnica AAM',
         defaultStartTime: '07:30',
@@ -107,11 +102,9 @@ void main() {
     expect(find.text('Hola, Dirección.'), findsOneWidget);
     expect(find.text('Tótem Hall Principal'), findsWidgets);
 
-    await tester.tap(find.text('Vinculación NFC'));
-    await tester.pump();
-    expect(find.text('Vinculación en vivo'), findsOneWidget);
-    expect(find.text('Camila Sosa'), findsOneWidget);
-    expect(find.text('Simular NFC'), findsOneWidget);
+    // La sección de Vinculación NFC ya no está en el panel de administración.
+    expect(find.text('Vinculación NFC'), findsNothing);
+    expect(find.text('Abrir Vinculación'), findsNothing);
 
     await tester.tap(find.text('Tótems'));
     await tester.pump();
@@ -120,9 +113,28 @@ void main() {
     await tester.tap(find.text('Asistencia'));
     await tester.pump();
     expect(find.text('Exportar CSV'), findsOneWidget);
+    expect(find.text('Carga Manual'), findsNothing);
 
-    await tester.tap(find.text('Alumnos y Ajustes'));
+    await tester.tap(find.text('Alumnos y cursos').first);
     await tester.pump();
-    expect(find.text('Alumnos, cursos y reglas'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Importar desde Excel'), findsOneWidget);
+    expect(find.text('Agregar alumno'), findsOneWidget);
+    expect(find.text('Sin taller'), findsOneWidget);
+    await tester.tap(find.textContaining('Cursos ('));
+    await tester.pump();
+    expect(find.text('Nuevo curso'), findsOneWidget);
+    expect(find.text('Talleres'), findsOneWidget);
+
+    await tester.tap(find.text('Cuentas').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Cuentas de dirección'), findsOneWidget);
+    expect(find.text('Cuentas de preceptores'), findsOneWidget);
+
+    await tester.tap(find.text('Ajustes').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Reglas de asistencia'), findsOneWidget);
   });
 }

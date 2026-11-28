@@ -13,10 +13,8 @@ class AamApiException implements Exception {
 
 class AamApiClient {
   AamApiClient({String? baseUrl, http.Client? client})
-      : baseUrl = _normalizeBase(
-          baseUrl ?? const String.fromEnvironment('AAM_API_URL', defaultValue: 'http://localhost:8000'),
-        ),
-        _client = client ?? http.Client();
+    : baseUrl = _normalizeBase(baseUrl ?? const String.fromEnvironment('AAM_API_URL', defaultValue: 'http://localhost:8000')),
+      _client = client ?? http.Client();
 
   final String baseUrl;
   final http.Client _client;
@@ -31,9 +29,9 @@ class AamApiClient {
   }
 
   Map<String, String> _headers({bool jsonBody = true}) => {
-        if (jsonBody) 'Content-Type': 'application/json',
-        if (token != null && token!.isNotEmpty) 'Authorization': 'Bearer $token',
-      };
+    if (jsonBody) 'Content-Type': 'application/json',
+    if (token != null && token!.isNotEmpty) 'Authorization': 'Bearer $token',
+  };
 
   dynamic _decode(http.Response res) {
     if (res.statusCode >= 200 && res.statusCode < 300) {
@@ -69,9 +67,9 @@ class AamApiClient {
   }
 
   Future<DashboardSummary> getDashboardSummary({String? date}) async {
-    final uri = Uri.parse('$baseUrl/api/dashboard/summary').replace(
-      queryParameters: {if (date != null && date.isNotEmpty) 'date': date},
-    );
+    final uri = Uri.parse(
+      '$baseUrl/api/dashboard/summary',
+    ).replace(queryParameters: {if (date != null && date.isNotEmpty) 'date': date});
     final res = await _client.get(uri, headers: _headers(jsonBody: false));
     return DashboardSummary.fromJson(_decode(res) as Map<String, dynamic>);
   }
@@ -82,11 +80,7 @@ class AamApiClient {
   }
 
   Future<SchoolSettings> updateSettings(SchoolSettings settings) async {
-    final res = await _client.put(
-      Uri.parse('$baseUrl/api/settings'),
-      headers: _headers(),
-      body: jsonEncode(settings.toJson()),
-    );
+    final res = await _client.put(Uri.parse('$baseUrl/api/settings'), headers: _headers(), body: jsonEncode(settings.toJson()));
     return SchoolSettings.fromJson(_decode(res) as Map<String, dynamic>);
   }
 
@@ -96,25 +90,12 @@ class AamApiClient {
     return list.map((e) => Course.fromJson(e as Map<String, dynamic>)).toList();
   }
 
-  Future<Course> createCourse({
-    required String name,
-    required String shift,
-    required int yearLevel,
-    required String division,
-    required String startTime,
-    required int lateToleranceMinutes,
-  }) async {
+  /// Crea un curso a partir de año (1-7) y división (1-7). El nombre lo arma el backend: "1ro 1ra".
+  Future<Course> createCourse({required int yearLevel, required int division}) async {
     final res = await _client.post(
       Uri.parse('$baseUrl/api/courses'),
       headers: _headers(),
-      body: jsonEncode({
-        'name': name,
-        'shift': shift,
-        'year_level': yearLevel,
-        'division': division,
-        'start_time': startTime,
-        'late_tolerance_minutes': lateToleranceMinutes,
-      }),
+      body: jsonEncode({'year_level': yearLevel, 'division': division}),
     );
     return Course.fromJson(_decode(res) as Map<String, dynamic>);
   }
@@ -146,12 +127,7 @@ class AamApiClient {
     final res = await _client.post(
       Uri.parse('$baseUrl/api/students'),
       headers: _headers(),
-      body: jsonEncode({
-        'first_name': firstName,
-        'last_name': lastName,
-        'dni': dni,
-        'course_id': courseId,
-      }),
+      body: jsonEncode({'first_name': firstName, 'last_name': lastName, 'dni': dni, 'course_id': courseId}),
     );
     return Student.fromJson(_decode(res) as Map<String, dynamic>);
   }
@@ -170,11 +146,7 @@ class AamApiClient {
     final res = await _client.put(
       Uri.parse('$baseUrl/api/students/$studentId/card'),
       headers: _headers(),
-      body: jsonEncode({
-        'nfc_uid': nfcUid,
-        'force_reassign': forceReassign,
-        'device_id': ?deviceId,
-      }),
+      body: jsonEncode({'nfc_uid': nfcUid, 'force_reassign': forceReassign, 'device_id': ?deviceId}),
     );
     return Student.fromJson(_decode(res) as Map<String, dynamic>);
   }
@@ -267,19 +239,11 @@ class AamApiClient {
     return list.map((e) => AttendanceItem.fromJson(e as Map<String, dynamic>)).toList();
   }
 
-  Future<AttendanceItem> recordManualAttendance({
-    required String studentId,
-    required String status,
-    String? note,
-  }) async {
+  Future<AttendanceItem> recordManualAttendance({required String studentId, required String status, String? note}) async {
     final res = await _client.post(
       Uri.parse('$baseUrl/api/attendance/manual'),
       headers: _headers(),
-      body: jsonEncode({
-        'student_id': studentId,
-        'status': status,
-        'note': ?note,
-      }),
+      body: jsonEncode({'student_id': studentId, 'status': status, 'note': ?note}),
     );
     return AttendanceItem.fromJson(_decode(res) as Map<String, dynamic>);
   }
@@ -316,5 +280,97 @@ class AamApiClient {
       throw AamApiException(res.statusCode, 'No se pudo exportar CSV');
     }
     return utf8.decode(res.bodyBytes);
+  }
+
+  // ---------- Cuentas ----------
+
+  Future<List<Account>> listAccounts() async {
+    final res = await _client.get(Uri.parse('$baseUrl/api/accounts'), headers: _headers(jsonBody: false));
+    final list = _decode(res) as List<dynamic>;
+    return list.map((e) => Account.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<Account> createAccount({
+    required String username,
+    required String fullName,
+    required String password,
+    required String role,
+  }) async {
+    final res = await _client.post(
+      Uri.parse('$baseUrl/api/accounts'),
+      headers: _headers(),
+      body: jsonEncode({'username': username, 'full_name': fullName, 'password': password, 'role': role}),
+    );
+    return Account.fromJson(_decode(res) as Map<String, dynamic>);
+  }
+
+  /// [password] vacío o null = no se cambia.
+  Future<Account> updateAccount(
+    String id, {
+    required String username,
+    required String fullName,
+    required bool isActive,
+    String? password,
+  }) async {
+    final res = await _client.put(
+      Uri.parse('$baseUrl/api/accounts/$id'),
+      headers: _headers(),
+      body: jsonEncode({
+        'username': username,
+        'full_name': fullName,
+        'is_active': isActive,
+        if (password != null && password.isNotEmpty) 'password': password,
+      }),
+    );
+    return Account.fromJson(_decode(res) as Map<String, dynamic>);
+  }
+
+  Future<void> deleteAccount(String id) async {
+    final res = await _client.delete(Uri.parse('$baseUrl/api/accounts/$id'), headers: _headers(jsonBody: false));
+    _decode(res);
+  }
+
+  Future<Account> setPreceptorCourses(String id, List<String> courseIds) async {
+    final res = await _client.put(
+      Uri.parse('$baseUrl/api/accounts/$id/courses'),
+      headers: _headers(),
+      body: jsonEncode({'course_ids': courseIds}),
+    );
+    return Account.fromJson(_decode(res) as Map<String, dynamic>);
+  }
+
+  // ---------- Grupos de taller ----------
+
+  Future<List<WorkshopGroup>> listWorkshopGroups(String courseId) async {
+    final res = await _client.get(
+      Uri.parse('$baseUrl/api/courses/$courseId/workshop-groups'),
+      headers: _headers(jsonBody: false),
+    );
+    final list = _decode(res) as List<dynamic>;
+    return list.map((e) => WorkshopGroup.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  /// Agrega el siguiente grupo del curso (la letra la asigna el backend).
+  Future<WorkshopGroup> createWorkshopGroup(String courseId) async {
+    final res = await _client.post(
+      Uri.parse('$baseUrl/api/courses/$courseId/workshop-groups'),
+      headers: _headers(jsonBody: false),
+    );
+    return WorkshopGroup.fromJson(_decode(res) as Map<String, dynamic>);
+  }
+
+  Future<void> deleteWorkshopGroup(String groupId) async {
+    final res = await _client.delete(Uri.parse('$baseUrl/api/workshop-groups/$groupId'), headers: _headers(jsonBody: false));
+    _decode(res);
+  }
+
+  /// [groupId] null = quitar al alumno de su grupo.
+  Future<Student> setStudentWorkshopGroup(String studentId, String? groupId) async {
+    final res = await _client.put(
+      Uri.parse('$baseUrl/api/students/$studentId/workshop-group'),
+      headers: _headers(),
+      body: jsonEncode({'workshop_group_id': groupId}),
+    );
+    return Student.fromJson(_decode(res) as Map<String, dynamic>);
   }
 }

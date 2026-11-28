@@ -6,8 +6,8 @@ package store
 // tabla propia es aam_settings (ajustes de AAM que el esquema existente no tiene).
 //
 // Mapeo principal:
-//   - users.role: principal / jefe_preceptores -> admin, preceptor -> operator.
-//   - courses: nombre "<año>° <división>° <especialidad>"; horario y tolerancia salen
+//   - users.role: principal -> admin, preceptor -> operator.
+//   - courses: nombre "1ro 1ra" (año + división); horario y tolerancia salen
 //     del time_slot de turno principal (main_shift) del curso.
 //   - students.document_number = DNI.
 //   - nfc_bracelets: desvincular deja la pulsera en inventario (student_id = NULL).
@@ -23,6 +23,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -36,8 +37,9 @@ import (
 const (
 	sbTZ = "America/Argentina/Buenos_Aires"
 
-	// Nombre legible del curso: "4° 1° Programación".
-	sbCourseName = `(c.grade_year::text || '° ' || c.division::text || '° ' || sp.name)`
+	// Nombre legible del curso (igual que domain.CourseName): 1.º año 1.ª división -> "1ro 1ra".
+	sbCourseName = `(c.grade_year::text || CASE c.grade_year WHEN 1 THEN 'ro' WHEN 3 THEN 'ro' WHEN 2 THEN 'do' WHEN 7 THEN 'mo' ELSE 'to' END
+		|| ' ' || c.division::text || CASE c.division WHEN 1 THEN 'ra' WHEN 3 THEN 'ra' WHEN 2 THEN 'da' WHEN 7 THEN 'ma' ELSE 'ta' END)`
 
 	// Fecha local (Argentina) de una asistencia.
 	sbAttDate = `((ar.entry_timestamp AT TIME ZONE '` + sbTZ + `')::date)`
@@ -57,11 +59,12 @@ const (
 
 	sbStudentSelect = `
 		SELECT s.id::text, s.first_name, s.last_name, COALESCE(s.document_number, ''), s.course_id::text,
-		       ` + sbCourseName + `, b.nfc_uid, s.is_active, s.created_at
+		       ` + sbCourseName + `, b.nfc_uid, wg.id::text, COALESCE('Taller ' || wg.group_label, ''), s.is_active, s.created_at
 		FROM students s
 		JOIN courses c ON c.id = s.course_id
 		JOIN specialties sp ON sp.id = c.specialty_id
-		LEFT JOIN nfc_bracelets b ON b.student_id = s.id AND b.is_active`
+		LEFT JOIN nfc_bracelets b ON b.student_id = s.id AND b.is_active
+		LEFT JOIN workshop_groups wg ON wg.id = s.workshop_group_id`
 
 	sbTotemSelect = `
 		SELECT d.id::text, d.name, e.name, d.api_key, (d.is_active AND d.revoked_at IS NULL), d.created_at
@@ -95,7 +98,7 @@ func isoWeekday(t time.Time) int {
 
 func mapRole(dbRole string) string {
 	switch dbRole {
-	case "principal", "jefe_preceptores":
+	case "principal":
 		return domain.RoleAdmin
 	default:
 		return domain.RoleOperator
@@ -225,6 +228,7 @@ func (p *SupabaseStore) ListCourses(ctx context.Context) ([]domain.Course, error
 		       (SELECT COUNT(*) FROM students s WHERE s.course_id = c.id AND s.is_active),
 		       (SELECT COUNT(*) FROM students s JOIN nfc_bracelets b ON b.student_id = s.id AND b.is_active
 		         WHERE s.course_id = c.id AND s.is_active),
+		       (SELECT COUNT(*) FROM workshop_groups wg WHERE wg.course_id = c.id),
 		       c.created_at
 		FROM courses c
 		JOIN specialties sp ON sp.id = c.specialty_id
@@ -246,7 +250,7 @@ func (p *SupabaseStore) ListCourses(ctx context.Context) ([]domain.Course, error
 	for rows.Next() {
 		var c domain.Course
 		if err := rows.Scan(&c.ID, &c.Name, &c.Shift, &c.YearLevel, &c.Division, &c.StartTime, &c.LateToleranceMinutes,
-			&c.StudentCount, &c.PairedCount, &c.CreatedAt); err != nil {
+			&c.StudentCount, &c.PairedCount, &c.WorkshopGroupCount, &c.CreatedAt); err != nil {
 			return nil, err
 		}
 		if c.StartTime == "" {
@@ -261,19 +265,95 @@ func (p *SupabaseStore) ListCourses(ctx context.Context) ([]domain.Course, error
 	return out, rows.Err()
 }
 
-func (p *SupabaseStore) CreateCourse(context.Context, CreateCourseInput) (domain.Course, error) {
-	return domain.Course{}, domain.NewError(409,
-		"Los cursos se administran desde el sistema académico (año, división y especialidad). AAM los lee de ahí.")
+// CreateCourse crea un curso del año lectivo actual a partir de año y división.
+// La base exige especialidad: 1ro a 3ro usan "Ciclo Básico" y 4to a 7mo una especialidad
+// genérica "Ciclo Superior" (ambas se crean si no existen).
+func (p *SupabaseStore) CreateCourse(ctx context.Context, in CreateCourseInput) (domain.Course, error) {
+	division, err := strconv.Atoi(in.Division)
+	if err != nil {
+		return domain.Course{}, domain.NewError(400, "La división debe estar entre 1 y 7.")
+	}
+	tx, err := p.pool.Begin(ctx)
+	if err != nil {
+		return domain.Course{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	basic := in.YearLevel <= 3
+	specName := "Ciclo Superior"
+	if basic {
+		specName = "Ciclo Básico"
+	}
+	var specID string
+	err = tx.QueryRow(ctx, `
+		SELECT id::text FROM specialties
+		WHERE is_basic_cycle = $1 AND ($1 OR name = $2)
+		ORDER BY (name = $2) DESC, created_at ASC LIMIT 1`, basic, specName).Scan(&specID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = tx.QueryRow(ctx, `INSERT INTO specialties (name, is_basic_cycle) VALUES ($1, $2) RETURNING id::text`,
+			specName, basic).Scan(&specID)
+	}
+	if err != nil {
+		return domain.Course{}, err
+	}
+
+	c := domain.Course{
+		Name:                 in.Name,
+		Shift:                in.Shift,
+		YearLevel:            in.YearLevel,
+		Division:             in.Division,
+		StartTime:            in.StartTime,
+		LateToleranceMinutes: in.LateToleranceMinutes,
+		IsActive:             true,
+	}
+	err = tx.QueryRow(ctx, `
+		INSERT INTO courses (academic_year, grade_year, division, specialty_id)
+		VALUES (COALESCE((SELECT current_academic_year FROM school_settings LIMIT 1), EXTRACT(YEAR FROM NOW())::smallint),
+		        $1, $2, $3::text::uuid)
+		RETURNING id::text, created_at`, in.YearLevel, division, specID).Scan(&c.ID, &c.CreatedAt)
+	if isUniqueViolation(err) {
+		return domain.Course{}, domain.Errorf(409, "Ya existe el curso %s.", in.Name)
+	}
+	if err != nil {
+		return domain.Course{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return domain.Course{}, err
+	}
+	return c, nil
 }
 
-func (p *SupabaseStore) DeleteCourse(context.Context, string) error {
-	return domain.NewError(409, "Los cursos se administran desde el sistema académico; AAM no los elimina.")
+func (p *SupabaseStore) DeleteCourse(ctx context.Context, id string) error {
+	if !isUUID(id) {
+		return domain.NewError(404, "Curso no encontrado.")
+	}
+	var inUse bool
+	if err := p.pool.QueryRow(ctx, `
+		SELECT EXISTS(SELECT 1 FROM students WHERE course_id = $1::text::uuid)
+		    OR EXISTS(SELECT 1 FROM attendance_records WHERE course_id = $1::text::uuid)`, id).Scan(&inUse); err != nil {
+		return err
+	}
+	if inUse {
+		return domain.NewError(409, "No se puede eliminar un curso que tiene alumnos o asistencias registradas.")
+	}
+	tag, err := p.pool.Exec(ctx, `DELETE FROM courses WHERE id = $1::text::uuid`, id)
+	if isForeignKeyViolation(err) {
+		return domain.NewError(409, "No se puede eliminar un curso que tiene alumnos o asistencias registradas.")
+	}
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.NewError(404, "Curso no encontrado.")
+	}
+	return nil
 }
 
 // ---------- Students ----------
 
 func scanStudent(row pgx.Row, st *domain.Student) error {
-	return row.Scan(&st.ID, &st.FirstName, &st.LastName, &st.DNI, &st.CourseID, &st.CourseName, &st.NfcUID, &st.IsActive, &st.CreatedAt)
+	return row.Scan(&st.ID, &st.FirstName, &st.LastName, &st.DNI, &st.CourseID, &st.CourseName, &st.NfcUID,
+		&st.WorkshopGroupID, &st.WorkshopGroupName, &st.IsActive, &st.CreatedAt)
 }
 
 func (p *SupabaseStore) ListStudents(ctx context.Context, courseID, search string, onlyUnpaired bool) ([]domain.Student, error) {
@@ -360,7 +440,8 @@ func (p *SupabaseStore) UpdateStudent(ctx context.Context, id string, in UpdateS
 	}
 	tag, err := p.pool.Exec(ctx, `
 		UPDATE students
-		SET first_name = $2, last_name = $3, document_number = $4, course_id = $5::text::uuid, is_active = $6
+		SET first_name = $2, last_name = $3, document_number = $4, course_id = $5::text::uuid, is_active = $6,
+		    workshop_group_id = CASE WHEN course_id = $5::text::uuid THEN workshop_group_id ELSE NULL END
 		WHERE id = $1::text::uuid`, id, in.FirstName, in.LastName, in.DNI, in.CourseID, in.IsActive)
 	if isUniqueViolation(err) {
 		return domain.Student{}, domain.NewError(409, "Otro alumno ya posee ese DNI.")

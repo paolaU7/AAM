@@ -1,7 +1,9 @@
 package api
 
 import (
+	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/aam/backend/internal/domain"
@@ -19,49 +21,56 @@ func (s *Server) handleListCourses(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleCreateCourse(w http.ResponseWriter, r *http.Request) {
+	// El curso se define por año (1 a 7) y división (1 a 7); el nombre se arma solo: "1ro 1ra".
 	var body struct {
-		Name                 string `json:"name"`
-		Shift                string `json:"shift"`
-		YearLevel            int    `json:"year_level"`
-		Division             string `json:"division"`
-		StartTime            string `json:"start_time"`
-		LateToleranceMinutes int    `json:"late_tolerance_minutes"`
+		YearLevel            int             `json:"year_level"`
+		Division             json.RawMessage `json:"division"`
+		Shift                string          `json:"shift"`
+		StartTime            string          `json:"start_time"`
+		LateToleranceMinutes *int            `json:"late_tolerance_minutes"`
 	}
 	if err := decodeJSON(r, &body); err != nil {
 		writeErr(w, err)
 		return
 	}
-	name := strings.TrimSpace(body.Name)
-	if name == "" {
-		writeErr(w, domain.NewError(400, "El nombre del curso es obligatorio."))
+	division, convErr := strconv.Atoi(strings.Trim(strings.TrimSpace(string(body.Division)), `"`))
+	if body.YearLevel < 1 || body.YearLevel > 7 {
+		writeErr(w, domain.NewError(400, "El año debe estar entre 1 y 7."))
 		return
 	}
-	startTime, err := domain.ValidateHHMM(body.StartTime)
+	if convErr != nil || division < 1 || division > 7 {
+		writeErr(w, domain.NewError(400, "La división debe estar entre 1 y 7."))
+		return
+	}
+
+	cfg, err := s.Store.GetSchoolConfig(r.Context())
 	if err != nil {
 		writeErr(w, err)
 		return
+	}
+	startTime := cfg.DefaultStartTime
+	if strings.TrimSpace(body.StartTime) != "" {
+		if startTime, err = domain.ValidateHHMM(body.StartTime); err != nil {
+			writeErr(w, err)
+			return
+		}
+	}
+	tol := cfg.LateToleranceMinutes
+	if body.LateToleranceMinutes != nil && *body.LateToleranceMinutes >= 0 {
+		tol = *body.LateToleranceMinutes
 	}
 	shift := strings.TrimSpace(body.Shift)
 	if shift == "" {
 		shift = "morning"
 	}
-	if body.YearLevel <= 0 {
-		body.YearLevel = 1
-	}
-	if body.LateToleranceMinutes < 0 {
-		body.LateToleranceMinutes = 15
-	}
-	div := strings.TrimSpace(body.Division)
-	if div == "" {
-		div = "1"
-	}
+
 	course, err := s.Store.CreateCourse(r.Context(), store.CreateCourseInput{
-		Name:                 name,
+		Name:                 domain.CourseName(body.YearLevel, division),
 		Shift:                shift,
 		YearLevel:            body.YearLevel,
-		Division:             div,
+		Division:             strconv.Itoa(division),
 		StartTime:            startTime,
-		LateToleranceMinutes: body.LateToleranceMinutes,
+		LateToleranceMinutes: tol,
 	})
 	if err != nil {
 		writeErr(w, err)

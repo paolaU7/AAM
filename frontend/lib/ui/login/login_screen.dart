@@ -13,8 +13,8 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _emailCtrl = TextEditingController(text: 'admin@aam.edu.ar');
-  final _passCtrl = TextEditingController(text: 'admin123');
+  final _emailCtrl = TextEditingController();
+  final _passCtrl = TextEditingController();
   bool _obscure = true;
   bool _submitting = false;
   String? _error;
@@ -26,11 +26,11 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  Future<void> _submit([String? overrideEmail, String? overridePass]) async {
-    final email = (overrideEmail ?? _emailCtrl.text).trim();
-    final pass = overridePass ?? _passCtrl.text;
+  Future<void> _submit() async {
+    final email = _emailCtrl.text.trim();
+    final pass = _passCtrl.text;
     if (email.isEmpty || pass.isEmpty) {
-      setState(() => _error = 'Completá correo y contraseña.');
+      setState(() => _error = 'Completá usuario y contraseña.');
       return;
     }
     setState(() {
@@ -85,14 +85,14 @@ class _LoginScreenState extends State<LoginScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Text('Correo institucional', style: theme.uiText(size: 13, weight: FontWeight.w600)),
+                              Text('Usuario', style: theme.uiText(size: 13, weight: FontWeight.w600)),
                               const SizedBox(height: 6),
                               TextField(
                                 controller: _emailCtrl,
-                                keyboardType: TextInputType.emailAddress,
+                                keyboardType: TextInputType.text,
                                 decoration: const InputDecoration(
-                                  hintText: 'admin@aam.edu.ar',
-                                  prefixIcon: Icon(Icons.alternate_email_rounded, size: 18),
+                                  hintText: 'admin',
+                                  prefixIcon: Icon(Icons.person_outline_rounded, size: 18),
                                 ),
                                 onSubmitted: (_) => _submit(),
                               ),
@@ -133,49 +133,6 @@ class _LoginScreenState extends State<LoginScreen> {
                                 icon: Icons.login_rounded,
                                 loading: _submitting,
                                 onPressed: () => _submit(),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 18),
-                        AamCard(
-                          padding: const EdgeInsets.all(18),
-                          accent: AamColors.teal,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('Acceso rápido de desarrollo', style: theme.monoText(size: 12, color: theme.textSec)),
-                              const SizedBox(height: 10),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: AamSecondaryButton(
-                                      label: 'Admin Demo',
-                                      icon: Icons.admin_panel_settings_outlined,
-                                      onPressed: _submitting
-                                          ? null
-                                          : () {
-                                              _emailCtrl.text = 'admin@aam.edu.ar';
-                                              _passCtrl.text = 'admin123';
-                                              _submit('admin@aam.edu.ar', 'admin123');
-                                            },
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: AamSecondaryButton(
-                                      label: 'Preceptor Demo',
-                                      icon: Icons.badge_outlined,
-                                      onPressed: _submitting
-                                          ? null
-                                          : () {
-                                              _emailCtrl.text = 'preceptor@aam.edu.ar';
-                                              _passCtrl.text = 'preceptor123';
-                                              _submit('preceptor@aam.edu.ar', 'preceptor123');
-                                            },
-                                    ),
-                                  ),
-                                ],
                               ),
                             ],
                           ),

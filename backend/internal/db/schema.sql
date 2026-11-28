@@ -77,6 +77,23 @@ CREATE TABLE IF NOT EXISTS attendance_records (
     UNIQUE (student_id, attendance_date)
 );
 
+-- Grupos de taller por curso (Taller A, B, C...). Un alumno tiene como máximo uno.
+CREATE TABLE IF NOT EXISTS workshop_groups (
+    id         TEXT PRIMARY KEY,
+    course_id  TEXT NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+    label      TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (course_id, label)
+);
+ALTER TABLE students ADD COLUMN IF NOT EXISTS workshop_group_id TEXT REFERENCES workshop_groups(id) ON DELETE SET NULL;
+
+-- Cursos asignados a cada preceptor (un curso tiene un solo preceptor).
+CREATE TABLE IF NOT EXISTS preceptor_courses (
+    preceptor_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    course_id    TEXT NOT NULL UNIQUE REFERENCES courses(id) ON DELETE CASCADE,
+    PRIMARY KEY (preceptor_id, course_id)
+);
+
 CREATE INDEX IF NOT EXISTS idx_students_course ON students(course_id);
 CREATE INDEX IF NOT EXISTS idx_attendance_date ON attendance_records(attendance_date);
 CREATE INDEX IF NOT EXISTS idx_attendance_course_date ON attendance_records(course_id, attendance_date);

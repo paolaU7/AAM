@@ -57,77 +57,6 @@ class _AttendancePanelState extends State<AttendancePanel> {
     }
   }
 
-  Future<void> _openManualModal() async {
-    final students = widget.controller.students;
-    if (students.isEmpty) return;
-    String studentId = students.first.id;
-    String status = 'present';
-    final noteCtrl = TextEditingController();
-
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => AlertDialog(
-          title: const Text('Registrar asistencia manual'),
-          content: SizedBox(
-            width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownButtonFormField<String>(
-                  initialValue: studentId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Alumno'),
-                  items: [
-                    for (final s in students) DropdownMenuItem(value: s.id, child: Text('${s.fullName} (${s.courseName})')),
-                  ],
-                  onChanged: (v) => setModalState(() => studentId = v ?? studentId),
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: status,
-                  decoration: const InputDecoration(labelText: 'Estado'),
-                  items: const [
-                    DropdownMenuItem(value: 'present', child: Text('Presente')),
-                    DropdownMenuItem(value: 'late', child: Text('Tarde')),
-                    DropdownMenuItem(value: 'absent_with_presence', child: Text('Ausente c/ presencia')),
-                    DropdownMenuItem(value: 'absent', child: Text('Ausente')),
-                  ],
-                  onChanged: (v) => setModalState(() => status = v ?? status),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: noteCtrl,
-                  decoration: const InputDecoration(labelText: 'Observación (opcional)'),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-            ElevatedButton(
-              onPressed: () async {
-                try {
-                  await widget.controller.recordManualAttendance(
-                    studentId: studentId,
-                    status: status,
-                    note: noteCtrl.text.trim(),
-                  );
-                  if (ctx.mounted) Navigator.pop(ctx);
-                  if (mounted) showAamSnack(context, 'Asistencia guardada.');
-                } catch (e) {
-                  if (ctx.mounted) showAamSnack(ctx, e.toString(), isError: true);
-                }
-              },
-              child: const Text('Guardar'),
-            ),
-          ],
-        ),
-      ),
-    );
-    noteCtrl.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = AamThemeController.instance;
@@ -141,14 +70,10 @@ class _AttendancePanelState extends State<AttendancePanel> {
         children: [
           AamSectionHeader(
             title: 'Monitor de asistencia',
-            subtitle: 'Lecturas provenientes de tótems NFC, teclado DNI y carga manual.',
-            trailing: Wrap(
-              spacing: 10,
-              children: [
-                AamSecondaryButton(label: 'Exportar CSV', icon: Icons.download_rounded, onPressed: _exportCsv),
-                AamPrimaryButton(label: 'Carga Manual', icon: Icons.edit_calendar_rounded, onPressed: _openManualModal),
-              ],
-            ),
+            subtitle:
+                'Consultá la asistencia registrada por los tótems y por los preceptores. '
+                'Esta sección es solo de consulta: la carga de asistencia se hace desde el panel de preceptores.',
+            trailing: AamSecondaryButton(label: 'Exportar CSV', icon: Icons.download_rounded, onPressed: _exportCsv),
           ),
           const SizedBox(height: 16),
           AamCard(
@@ -205,6 +130,10 @@ class _AttendancePanelState extends State<AttendancePanel> {
                         value: 'manual',
                         child: Text('Manual', overflow: TextOverflow.ellipsis),
                       ),
+                      DropdownMenuItem(
+                        value: 'qr',
+                        child: Text('QR', overflow: TextOverflow.ellipsis),
+                      ),
                     ],
                     onChanged: (v) {
                       _source = v ?? '';
@@ -238,6 +167,10 @@ class _AttendancePanelState extends State<AttendancePanel> {
                       DropdownMenuItem(
                         value: 'absent',
                         child: Text('Ausente', overflow: TextOverflow.ellipsis),
+                      ),
+                      DropdownMenuItem(
+                        value: 'non_computable_absence',
+                        child: Text('No computable', overflow: TextOverflow.ellipsis),
                       ),
                     ],
                     onChanged: (v) {
@@ -286,7 +219,6 @@ class _AttendancePanelState extends State<AttendancePanel> {
                         DataColumn(label: Text('Tótem')),
                         DataColumn(label: Text('Fuente')),
                         DataColumn(label: Text('Estado')),
-                        DataColumn(label: Text('Corregir')),
                       ],
                       rows: [
                         for (final AttendanceItem item in items)
@@ -299,26 +231,6 @@ class _AttendancePanelState extends State<AttendancePanel> {
                               DataCell(Text(item.totemName)),
                               DataCell(AamPill(label: formatSourceLabel(item.source), color: AamColors.info, mono: true)),
                               DataCell(AamPill(label: formatStatusLabel(item.status), color: statusColor(item.status))),
-                              DataCell(
-                                PopupMenuButton<String>(
-                                  tooltip: 'Cambiar estado',
-                                  icon: const Icon(Icons.edit_outlined, size: 18),
-                                  onSelected: (next) async {
-                                    try {
-                                      await widget.controller.updateAttendanceStatus(item.id, next);
-                                      if (context.mounted) showAamSnack(context, 'Estado actualizado.');
-                                    } catch (e) {
-                                      if (context.mounted) showAamSnack(context, e.toString(), isError: true);
-                                    }
-                                  },
-                                  itemBuilder: (_) => const [
-                                    PopupMenuItem(value: 'present', child: Text('Presente')),
-                                    PopupMenuItem(value: 'late', child: Text('Tarde')),
-                                    PopupMenuItem(value: 'absent_with_presence', child: Text('Ausente c/ presencia')),
-                                    PopupMenuItem(value: 'absent', child: Text('Ausente')),
-                                  ],
-                                ),
-                              ),
                             ],
                           ),
                       ],

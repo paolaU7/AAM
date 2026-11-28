@@ -90,12 +90,25 @@ func (s *Server) Router() http.Handler {
 			r.Get("/auth/me", s.handleMe)
 			r.Get("/dashboard/summary", s.handleDashboardSummary)
 
+			r.Group(func(r chi.Router) {
+				r.Use(s.requireAdmin)
+				r.Get("/accounts", s.handleListAccounts)
+				r.Post("/accounts", s.handleCreateAccount)
+				r.Put("/accounts/{id}", s.handleUpdateAccount)
+				r.Delete("/accounts/{id}", s.handleDeleteAccount)
+				r.Put("/accounts/{id}/courses", s.handleSetPreceptorCourses)
+			})
+
 			r.Get("/settings", s.handleGetSettings)
 			r.Put("/settings", s.handleUpdateSettings)
 
 			r.Get("/courses", s.handleListCourses)
 			r.Post("/courses", s.handleCreateCourse)
 			r.Delete("/courses/{id}", s.handleDeleteCourse)
+			r.Get("/courses/{id}/workshop-groups", s.handleListWorkshopGroups)
+			r.Post("/courses/{id}/workshop-groups", s.handleCreateWorkshopGroup)
+			r.Delete("/workshop-groups/{id}", s.handleDeleteWorkshopGroup)
+			r.Put("/students/{id}/workshop-group", s.handleSetStudentWorkshopGroup)
 
 			r.Get("/students", s.handleListStudents)
 			r.Post("/students", s.handleCreateStudent)

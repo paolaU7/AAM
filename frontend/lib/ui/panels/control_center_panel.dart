@@ -35,11 +35,6 @@ class ControlCenterPanel extends StatelessWidget {
           AamSectionHeader(
             title: 'Hola, ${_greetingName(controller.currentUser?.fullName)}.',
             subtitle: 'Acá podés seguir en vivo los tótems, las pulseras NFC y los ingresos del día ${sum?.date ?? ''}.',
-            trailing: AamPrimaryButton(
-              label: 'Abrir Vinculación',
-              icon: Icons.nfc_rounded,
-              onPressed: () => controller.setSection(AamNavSection.pairingWorkbench),
-            ),
           ),
           const SizedBox(height: 36),
           LayoutBuilder(
@@ -61,7 +56,7 @@ class ControlCenterPanel extends StatelessWidget {
                   subtitle: '${totalStudents - pairedStudents} alumnos pendientes de pulsera NFC.',
                   icon: Icons.watch_outlined,
                   color: AamColors.teal,
-                  onTap: () => controller.setSection(AamNavSection.pairingWorkbench),
+                  onTap: () => controller.setSection(AamNavSection.studentsCourses),
                 ),
                 AamKpiCard(
                   label: 'Presentes hoy',
@@ -212,8 +207,8 @@ class _TotemsFleetCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     IconButton(
-                      tooltip: 'Abrir estación en Web de Vinculación',
-                      onPressed: () => controller.setSection(AamNavSection.pairingWorkbench),
+                      tooltip: 'Ver en Tótems',
+                      onPressed: () => controller.setSection(AamNavSection.totems),
                       icon: const Icon(Icons.arrow_forward_rounded, size: 18),
                     ),
                   ],

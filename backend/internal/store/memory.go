@@ -20,7 +20,10 @@ type MemoryStore struct {
 	cardsByUID map[string]domain.NFCCard
 	totems     map[string]domain.Totem
 	attendance map[string]domain.AttendanceRecord
-	seeded     bool
+	// preceptorCourses: id de preceptor -> ids de cursos asignados.
+	preceptorCourses map[string][]string
+	workshopGroups   map[string]domain.WorkshopGroup
+	seeded           bool
 }
 
 func NewMemoryStore() *MemoryStore {
@@ -31,6 +34,8 @@ func NewMemoryStore() *MemoryStore {
 		cardsByUID: make(map[string]domain.NFCCard),
 		totems:     make(map[string]domain.Totem),
 		attendance: make(map[string]domain.AttendanceRecord),
+		preceptorCourses: make(map[string][]string),
+		workshopGroups:   make(map[string]domain.WorkshopGroup),
 		config: domain.SchoolConfig{
 			InstitutionName:       "Escuela Técnica AAM",
 			DefaultStartTime:      "07:30",
@@ -205,11 +210,16 @@ func (m *MemoryStore) ListCourses(context.Context) ([]domain.Course, error) {
 			paired[st.CourseID]++
 		}
 	}
+	groups := map[string]int{}
+	for _, g := range m.workshopGroups {
+		groups[g.CourseID]++
+	}
 	out := make([]domain.Course, 0, len(m.courses))
 	for _, c := range m.courses {
 		cp := c
 		cp.StudentCount = counts[c.ID]
 		cp.PairedCount = paired[c.ID]
+		cp.WorkshopGroupCount = groups[c.ID]
 		out = append(out, cp)
 	}
 	sort.Slice(out, func(i, j int) bool {
@@ -226,7 +236,7 @@ func (m *MemoryStore) CreateCourse(_ context.Context, in CreateCourseInput) (dom
 	defer m.mu.Unlock()
 	for _, c := range m.courses {
 		if strings.EqualFold(c.Name, in.Name) {
-			return domain.Course{}, domain.NewError(409, "Ya existe un curso con ese nombre.")
+			return domain.Course{}, domain.Errorf(409, "Ya existe el curso %s.", in.Name)
 		}
 	}
 	c := domain.Course{
@@ -256,6 +266,20 @@ func (m *MemoryStore) DeleteCourse(_ context.Context, id string) error {
 		}
 	}
 	delete(m.courses, id)
+	for gid, g := range m.workshopGroups {
+		if g.CourseID == id {
+			delete(m.workshopGroups, gid)
+		}
+	}
+	for pid, list := range m.preceptorCourses {
+		kept := list[:0]
+		for _, c := range list {
+			if c != id {
+				kept = append(kept, c)
+			}
+		}
+		m.preceptorCourses[pid] = kept
+	}
 	return nil
 }
 
@@ -346,6 +370,10 @@ func (m *MemoryStore) UpdateStudent(_ context.Context, id string, in UpdateStude
 		if other.ID != id && other.DNI == in.DNI {
 			return domain.Student{}, domain.NewError(409, "Otro alumno ya posee ese DNI.")
 		}
+	}
+	if st.CourseID != in.CourseID {
+		// El taller pertenece al curso: al cambiar de curso el alumno queda sin taller.
+		st.WorkshopGroupID, st.WorkshopGroupName = nil, ""
 	}
 	st.FirstName = in.FirstName
 	st.LastName = in.LastName

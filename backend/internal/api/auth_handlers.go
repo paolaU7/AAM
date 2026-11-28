@@ -19,7 +19,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	email := strings.TrimSpace(body.Email)
 	if email == "" || body.Password == "" {
-		writeErr(w, domain.NewError(400, "Ingresá correo y contraseña."))
+		writeErr(w, domain.NewError(400, "Ingresá usuario y contraseña."))
 		return
 	}
 	u, err := s.Store.GetUserByEmail(r.Context(), email)

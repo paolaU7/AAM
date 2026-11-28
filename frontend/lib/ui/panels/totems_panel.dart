@@ -75,69 +75,119 @@ class TotemsPanel extends StatelessWidget {
   }
 
   Future<void> _openCreateDialog(BuildContext context) async {
-    final nameCtrl = TextEditingController();
-    final locCtrl = TextEditingController();
     final created = await showDialog<CreatedTotemResponse>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Registrar nuevo tótem ESP32'),
-        content: SizedBox(
-          width: 400,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(labelText: 'Nombre del tótem (ej. Tótem Entrada)'),
+      builder: (ctx) => AamTextControllers(
+        initialTexts: ['', ''],
+        builder: (ctx, c) {
+          final nameCtrl = c[0];
+          final locCtrl = c[1];
+          return AlertDialog(
+            title: const Text('Registrar nuevo tótem ESP32'),
+            content: SizedBox(
+              width: 400,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(labelText: 'Nombre del tótem (ej. Tótem Entrada)'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: locCtrl,
+                    decoration: const InputDecoration(labelText: 'Ubicación física (ej. Hall Planta Baja)'),
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: locCtrl,
-                decoration: const InputDecoration(labelText: 'Ubicación física (ej. Hall Planta Baja)'),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+              ElevatedButton(
+                onPressed: () async {
+                  if (nameCtrl.text.trim().isEmpty) return;
+                  try {
+                    final res = await controller.createTotem(nameCtrl.text.trim(), locCtrl.text.trim());
+                    if (ctx.mounted) Navigator.pop(ctx, res);
+                  } catch (e) {
+                    if (ctx.mounted) showAamSnack(ctx, e.toString(), isError: true);
+                  }
+                },
+                child: const Text('Crear y generar API Key'),
               ),
             ],
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-          ElevatedButton(
-            onPressed: () async {
-              if (nameCtrl.text.trim().isEmpty) return;
-              try {
-                final res = await controller.createTotem(nameCtrl.text.trim(), locCtrl.text.trim());
-                if (ctx.mounted) Navigator.pop(ctx, res);
-              } catch (e) {
-                if (ctx.mounted) showAamSnack(ctx, e.toString(), isError: true);
-              }
-            },
-            child: const Text('Crear y generar API Key'),
-          ),
-        ],
+          );
+        },
       ),
     );
-    nameCtrl.dispose();
-    locCtrl.dispose();
 
     if (created != null && context.mounted) {
       await _showApiKeyDialog(context, created);
     }
   }
 
+  /// "Rotar API Key" explicado para cualquier persona: qué hace, cuándo usarlo y qué pasa después.
   Future<void> _rotateKey(BuildContext context, Totem totem) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Cambiar clave de conexión'),
+        content: SizedBox(
+          width: 480,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _ExplainBlock(
+                icon: Icons.help_outline_rounded,
+                color: AamColors.sky,
+                title: '¿Qué hace?',
+                text:
+                    'Cada tótem usa una clave secreta para conectarse al sistema, como si fuera una contraseña. '
+                    'Esta opción crea una clave nueva para "${totem.name}" y la anterior deja de funcionar en ese mismo momento.',
+              ),
+              const SizedBox(height: 14),
+              const _ExplainBlock(
+                icon: Icons.lightbulb_outline_rounded,
+                color: AamColors.gold,
+                title: '¿Cuándo conviene usarla?',
+                text:
+                    'Si creés que otra persona conoce la clave, si perdiste la clave, '
+                    'o si reemplazaste o reseteaste el tótem.',
+              ),
+              const SizedBox(height: 14),
+              const _ExplainBlock(
+                icon: Icons.warning_amber_rounded,
+                color: AamColors.warning,
+                title: '¿Qué pasa después?',
+                text:
+                    'El tótem deja de registrar asistencias hasta que le cargues la clave nueva. '
+                    'Tené el tótem a mano antes de confirmar: el paso a paso aparece en la pantalla siguiente.',
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Cambiar clave')),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
     try {
       final res = await controller.rotateTotemKey(totem.id);
-      if (context.mounted) await _showApiKeyDialog(context, res);
+      if (context.mounted) await _showApiKeyDialog(context, res, rotated: true);
     } catch (e) {
       if (context.mounted) showAamSnack(context, e.toString(), isError: true);
     }
   }
 
-  Future<void> _showApiKeyDialog(BuildContext context, CreatedTotemResponse created) {
+  Future<void> _showApiKeyDialog(BuildContext context, CreatedTotemResponse created, {bool rotated = false}) {
     final theme = AamThemeController.instance;
     return showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('API Key de ${created.totem.name}'),
+        title: Text(rotated ? 'Nueva clave de ${created.totem.name}' : 'API Key de ${created.totem.name}'),
         content: SizedBox(
           width: 460,
           child: Column(
@@ -145,8 +195,13 @@ class TotemsPanel extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Esta clave se muestra una sola vez. Pegala en el portal cautivo WiFi "AAM-Setup" del ESP32.',
-                style: theme.uiText(size: 13, color: theme.textSec),
+                rotated
+                    ? 'Listo, la clave anterior ya no funciona. Para que el tótem vuelva a registrar asistencias:\n'
+                          '1. Copiá la clave nueva (se muestra una sola vez).\n'
+                          '2. Mantené apretado el botón BOOT del tótem 3 segundos: va a crear la red WiFi "AAM-Setup".\n'
+                          '3. Conectate a esa red desde un celular o computadora, entrá a http://192.168.4.1 y pegá la clave.'
+                    : 'Esta clave se muestra una sola vez. Pegala en el portal cautivo WiFi "AAM-Setup" del ESP32.',
+                style: theme.uiText(size: 13, color: theme.textSec, height: 1.5),
               ),
               const SizedBox(height: 12),
               Container(
@@ -181,72 +236,75 @@ class TotemsPanel extends StatelessWidget {
   }
 
   Future<void> _openSimulator(BuildContext context, Totem totem) async {
-    final uidCtrl = TextEditingController(text: '04A1B2C3');
-    final dniCtrl = TextEditingController();
     bool useDni = false;
 
     await showDialog<void>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => AlertDialog(
-          title: Text('Simular lectura en ${totem.name}'),
-          content: SizedBox(
-            width: 400,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment(value: false, label: Text('Pulsera NFC'), icon: Icon(Icons.nfc_rounded)),
-                    ButtonSegment(value: true, label: Text('Teclado DNI'), icon: Icon(Icons.dialpad_rounded)),
+      builder: (ctx) => AamTextControllers(
+        initialTexts: ['04A1B2C3', ''],
+        builder: (ctx, c) {
+          final uidCtrl = c[0];
+          final dniCtrl = c[1];
+          return StatefulBuilder(
+            builder: (ctx, setModalState) => AlertDialog(
+              title: Text('Simular lectura en ${totem.name}'),
+              content: SizedBox(
+                width: 400,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SegmentedButton<bool>(
+                      segments: const [
+                        ButtonSegment(value: false, label: Text('Pulsera NFC'), icon: Icon(Icons.nfc_rounded)),
+                        ButtonSegment(value: true, label: Text('Teclado DNI'), icon: Icon(Icons.dialpad_rounded)),
+                      ],
+                      selected: {useDni},
+                      onSelectionChanged: (s) => setModalState(() => useDni = s.first),
+                    ),
+                    const SizedBox(height: 14),
+                    if (!useDni)
+                      TextField(
+                        controller: uidCtrl,
+                        decoration: const InputDecoration(labelText: 'UID Hex (ej. 04A1B2C3 o 04112233445566)'),
+                      )
+                    else
+                      TextField(
+                        controller: dniCtrl,
+                        decoration: const InputDecoration(labelText: 'DNI del alumno (ej. 47100204)'),
+                      ),
                   ],
-                  selected: {useDni},
-                  onSelectionChanged: (s) => setModalState(() => useDni = s.first),
                 ),
-                const SizedBox(height: 14),
-                if (!useDni)
-                  TextField(
-                    controller: uidCtrl,
-                    decoration: const InputDecoration(labelText: 'UID Hex (ej. 04A1B2C3 o 04112233445566)'),
-                  )
-                else
-                  TextField(
-                    controller: dniCtrl,
-                    decoration: const InputDecoration(labelText: 'DNI del alumno (ej. 47100204)'),
-                  ),
+              ),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cerrar')),
+                ElevatedButton(
+                  onPressed: () async {
+                    try {
+                      final res = await controller.simulateScan(
+                        totem.id,
+                        tagUid: useDni ? null : uidCtrl.text.trim(),
+                        dni: useDni ? dniCtrl.text.trim() : null,
+                      );
+                      if (ctx.mounted) {
+                        Navigator.pop(ctx);
+                        final msg = res['status'] == 'pairing_scanned'
+                            ? 'Pulsera enviada al panel de vinculación: ${res['card_uid']}'
+                            : 'Lectura procesada: ${res['student_name']} (${formatStatusLabel((res['status'] ?? '').toString())})';
+                        showAamSnack(context, msg);
+                      }
+                    } catch (e) {
+                      if (ctx.mounted) showAamSnack(ctx, e.toString(), isError: true);
+                    }
+                  },
+                  child: const Text('Enviar al backend'),
+                ),
               ],
             ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cerrar')),
-            ElevatedButton(
-              onPressed: () async {
-                try {
-                  final res = await controller.simulateScan(
-                    totem.id,
-                    tagUid: useDni ? null : uidCtrl.text.trim(),
-                    dni: useDni ? dniCtrl.text.trim() : null,
-                  );
-                  if (ctx.mounted) {
-                    Navigator.pop(ctx);
-                    final msg = res['status'] == 'pairing_scanned'
-                        ? 'Pulsera enviada al panel de vinculación: ${res['card_uid']}'
-                        : 'Lectura procesada: ${res['student_name']} (${formatStatusLabel((res['status'] ?? '').toString())})';
-                    showAamSnack(context, msg);
-                  }
-                } catch (e) {
-                  if (ctx.mounted) showAamSnack(ctx, e.toString(), isError: true);
-                }
-              },
-              child: const Text('Enviar al backend'),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
-    uidCtrl.dispose();
-    dniCtrl.dispose();
   }
 }
 
@@ -335,7 +393,10 @@ class _TotemCard extends StatelessWidget {
                         }
                       },
               ),
-              AamSecondaryButton(label: 'Rotar API Key', icon: Icons.key_rounded, onPressed: onRotateKey),
+              Tooltip(
+                message: 'Crea una clave nueva para este tótem. La anterior deja de funcionar.',
+                child: AamSecondaryButton(label: 'Cambiar clave de conexión', icon: Icons.key_rounded, onPressed: onRotateKey),
+              ),
               AamSecondaryButton(
                 label: totem.isRevoked ? 'Restaurar' : 'Revocar',
                 icon: totem.isRevoked ? Icons.restore_rounded : Icons.block_rounded,
@@ -355,6 +416,38 @@ class _TotemCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Bloque de explicación con ícono, título y texto simple.
+class _ExplainBlock extends StatelessWidget {
+  const _ExplainBlock({required this.icon, required this.color, required this.title, required this.text});
+
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = AamThemeController.instance;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, color: color, size: 22),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: theme.uiText(size: 14, weight: FontWeight.w700)),
+              const SizedBox(height: 3),
+              Text(text, style: theme.uiText(size: 13, color: theme.textSec, height: 1.45)),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

@@ -7,13 +7,7 @@ import '../data/models/aam_models.dart';
 import '../data/services/aam_api_client.dart';
 import '../data/services/sse_client.dart';
 
-enum AamNavSection {
-  controlCenter,
-  pairingWorkbench,
-  totems,
-  attendance,
-  directorySettings,
-}
+enum AamNavSection { controlCenter, totems, attendance, studentsCourses, accounts, settings }
 
 class AamController extends ChangeNotifier {
   AamController({AamApiClient? api}) : api = api ?? AamApiClient();
@@ -36,6 +30,7 @@ class AamController extends ChangeNotifier {
   List<Course> courses = [];
   List<Student> students = [];
   List<AttendanceItem> attendance = [];
+  List<Account> accounts = [];
 
   final Map<String, LiveScanState> scanStates = {};
   final List<PairingHistoryEntry> pairingHistory = [];
@@ -45,6 +40,9 @@ class AamController extends ChangeNotifier {
   Timer? _heartbeatPollTimer;
 
   bool get isAuthenticated => currentUser != null;
+
+  /// Cuentas de dirección: pueden gestionar cuentas de usuario.
+  bool get isAdmin => currentUser?.role == 'admin';
 
   LiveScanState scanStateFor(String totemId) => scanStates.putIfAbsent(totemId, () => LiveScanState());
 
@@ -89,6 +87,9 @@ class AamController extends ChangeNotifier {
     courses = [];
     students = [];
     attendance = [];
+    accounts = [];
+    workshopGroups.clear();
+    activeSection = AamNavSection.controlCenter;
     scanStates.clear();
     pairingHistory.clear();
     final prefs = await SharedPreferences.getInstance();
@@ -121,6 +122,7 @@ class AamController extends ChangeNotifier {
       students = results[3] as List<Student>;
       attendance = results[4] as List<AttendanceItem>;
       settings = results[5] as SchoolSettings;
+      accounts = isAdmin ? await api.listAccounts() : [];
       errorMessage = null;
     } catch (e) {
       errorMessage = e.toString();
@@ -269,12 +271,7 @@ class AamController extends ChangeNotifier {
     required String totemId,
     bool forceReassign = false,
   }) async {
-    await api.assignCard(
-      studentId: studentId,
-      nfcUid: cardUid,
-      forceReassign: forceReassign,
-      deviceId: totemId,
-    );
+    await api.assignCard(studentId: studentId, nfcUid: cardUid, forceReassign: forceReassign, deviceId: totemId);
     final state = scanStateFor(totemId);
     state.scannedUid = '';
     state.previousOwner = null;
@@ -342,22 +339,8 @@ class AamController extends ChangeNotifier {
     await refreshAll();
   }
 
-  Future<void> createCourse({
-    required String name,
-    required String shift,
-    required int yearLevel,
-    required String division,
-    required String startTime,
-    required int lateToleranceMinutes,
-  }) async {
-    await api.createCourse(
-      name: name,
-      shift: shift,
-      yearLevel: yearLevel,
-      division: division,
-      startTime: startTime,
-      lateToleranceMinutes: lateToleranceMinutes,
-    );
+  Future<void> createCourse({required int yearLevel, required int division}) async {
+    await api.createCourse(yearLevel: yearLevel, division: division);
     await refreshAll();
   }
 
@@ -366,18 +349,69 @@ class AamController extends ChangeNotifier {
     await refreshAll();
   }
 
-  Future<void> recordManualAttendance({
-    required String studentId,
-    required String status,
-    String? note,
-  }) async {
-    await api.recordManualAttendance(studentId: studentId, status: status, note: note);
-    await refreshAll();
+  // ---------- Grupos de taller ----------
+
+  /// Grupos de taller por curso (se cargan bajo demanda).
+  final Map<String, List<WorkshopGroup>> workshopGroups = {};
+
+  Future<List<WorkshopGroup>> loadWorkshopGroups(String courseId) async {
+    final groups = await api.listWorkshopGroups(courseId);
+    workshopGroups[courseId] = groups;
+    notifyListeners();
+    return groups;
   }
 
-  Future<void> updateAttendanceStatus(String id, String status, {String? note}) async {
-    await api.updateAttendanceStatus(id, status, note: note);
-    await refreshAll();
+  Future<void> createWorkshopGroup(String courseId) async {
+    await api.createWorkshopGroup(courseId);
+    await Future.wait([loadWorkshopGroups(courseId), refreshAll()]);
+  }
+
+  Future<void> deleteWorkshopGroup(String courseId, String groupId) async {
+    await api.deleteWorkshopGroup(groupId);
+    await Future.wait([loadWorkshopGroups(courseId), refreshAll()]);
+  }
+
+  Future<void> setStudentWorkshopGroup(Student student, String? groupId) async {
+    final updated = await api.setStudentWorkshopGroup(student.id, groupId);
+    students = [for (final s in students) s.id == updated.id ? updated : s];
+    await loadWorkshopGroups(student.courseId);
+  }
+
+  // ---------- Cuentas ----------
+
+  Future<void> createAccount({
+    required String username,
+    required String fullName,
+    required String password,
+    required String role,
+  }) async {
+    await api.createAccount(username: username, fullName: fullName, password: password, role: role);
+    accounts = await api.listAccounts();
+    notifyListeners();
+  }
+
+  Future<void> updateAccount(Account account, {String? username, String? fullName, bool? isActive, String? password}) async {
+    await api.updateAccount(
+      account.id,
+      username: username ?? account.username,
+      fullName: fullName ?? account.fullName,
+      isActive: isActive ?? account.isActive,
+      password: password,
+    );
+    accounts = await api.listAccounts();
+    notifyListeners();
+  }
+
+  Future<void> deleteAccount(String id) async {
+    await api.deleteAccount(id);
+    accounts = await api.listAccounts();
+    notifyListeners();
+  }
+
+  Future<void> setPreceptorCourses(String id, List<String> courseIds) async {
+    await api.setPreceptorCourses(id, courseIds);
+    accounts = await api.listAccounts();
+    notifyListeners();
   }
 
   Future<void> saveSettings(SchoolSettings next) async {

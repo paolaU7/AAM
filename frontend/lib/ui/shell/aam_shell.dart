@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import '../../core/theme/aam_theme.dart';
 import '../../core/widgets/aam_widgets.dart';
 import '../../state/aam_controller.dart';
+import '../panels/accounts_panel.dart';
 import '../panels/attendance_panel.dart';
 import '../panels/control_center_panel.dart';
-import '../panels/directory_settings_panel.dart';
-import '../panels/pairing_workbench_panel.dart';
+import '../panels/settings_panel.dart';
+import '../panels/students_courses_panel.dart';
 import '../panels/totems_panel.dart';
 
 /// Iniciales para avatares: "Dirección" -> "DI", "Ana Pérez" -> "AP".
@@ -69,10 +70,11 @@ class AamShell extends StatelessWidget {
   Widget _buildPanel() {
     return switch (controller.activeSection) {
       AamNavSection.controlCenter => ControlCenterPanel(controller: controller),
-      AamNavSection.pairingWorkbench => PairingWorkbenchPanel(controller: controller),
       AamNavSection.totems => TotemsPanel(controller: controller),
       AamNavSection.attendance => AttendancePanel(controller: controller),
-      AamNavSection.directorySettings => DirectorySettingsPanel(controller: controller),
+      AamNavSection.studentsCourses => StudentsCoursesPanel(controller: controller),
+      AamNavSection.accounts => AccountsPanel(controller: controller),
+      AamNavSection.settings => SettingsPanel(controller: controller),
     };
   }
 }
@@ -86,10 +88,17 @@ class _NavItem {
 
 const _navItems = [
   _NavItem(AamNavSection.controlCenter, 'Inicio', Icons.home_outlined),
-  _NavItem(AamNavSection.pairingWorkbench, 'Vinculación NFC', Icons.nfc_rounded),
   _NavItem(AamNavSection.totems, 'Tótems', Icons.sensors_rounded),
   _NavItem(AamNavSection.attendance, 'Asistencia', Icons.fact_check_outlined),
-  _NavItem(AamNavSection.directorySettings, 'Alumnos y Ajustes', Icons.settings_outlined),
+  _NavItem(AamNavSection.studentsCourses, 'Alumnos y cursos', Icons.school_outlined),
+  _NavItem(AamNavSection.accounts, 'Cuentas', Icons.manage_accounts_outlined),
+  _NavItem(AamNavSection.settings, 'Ajustes', Icons.settings_outlined),
+];
+
+/// Secciones visibles para el usuario actual (Cuentas es solo para dirección).
+List<_NavItem> _visibleNavItems(AamController c) => [
+  for (final i in _navItems)
+    if (i.section != AamNavSection.accounts || c.isAdmin) i,
 ];
 
 class _Sidebar extends StatelessWidget {
@@ -100,7 +109,6 @@ class _Sidebar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = AamThemeController.instance;
-    final pairingCount = controller.totems.where((t) => t.isPairing).length;
     final onlineCount = controller.totems.where((t) => t.online).length;
     final user = controller.currentUser;
 
@@ -125,17 +133,13 @@ class _Sidebar extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
               children: [
-                for (final item in _navItems) ...[
+                for (final item in _visibleNavItems(controller)) ...[
                   _SidebarTile(
                     label: item.label,
                     icon: item.icon,
                     selected: controller.activeSection == item.section,
-                    badge: item.section == AamNavSection.pairingWorkbench && pairingCount > 0
-                        ? '$pairingCount'
-                        : item.section == AamNavSection.totems
-                        ? '$onlineCount/${controller.totems.length}'
-                        : null,
-                    badgeColor: item.section == AamNavSection.pairingWorkbench ? AamColors.cyan : AamColors.teal,
+                    badge: item.section == AamNavSection.totems ? '$onlineCount/${controller.totems.length}' : null,
+                    badgeColor: AamColors.teal,
                     onTap: () {
                       controller.setSection(item.section);
                       if (inDrawer) Navigator.of(context).pop();
@@ -361,7 +365,7 @@ class _Topbar extends StatelessWidget {
           const Spacer(),
           if (pairingTotems.isNotEmpty && !narrow) ...[
             InkWell(
-              onTap: () => controller.setSection(AamNavSection.pairingWorkbench),
+              onTap: () => controller.setSection(AamNavSection.totems),
               borderRadius: BorderRadius.circular(20),
               child: AamPill(
                 label: 'Vinculando: ${pairingTotems.first.name} (${pairingTotems.first.formattedTimer})',
@@ -434,7 +438,7 @@ class _SearchPill extends StatelessWidget {
         optionsBuilder: (value) {
           final q = value.text.trim().toLowerCase();
           if (q.isEmpty) return const Iterable<_NavItem>.empty();
-          return _navItems.where((n) => n.label.toLowerCase().contains(q));
+          return _visibleNavItems(controller).where((n) => n.label.toLowerCase().contains(q));
         },
         onSelected: (item) {
           controller.setSection(item.section);
@@ -536,7 +540,7 @@ class _NotificationsBell extends StatelessWidget {
             Icons.nfc_rounded,
             AamColors.cyan,
             '${t.name} en vinculación (${t.formattedTimer})',
-            AamNavSection.pairingWorkbench,
+            AamNavSection.totems,
           ),
         for (final t in offline) _alert(Icons.wifi_off_rounded, AamColors.danger, '${t.name} sin conexión', AamNavSection.totems),
       ],

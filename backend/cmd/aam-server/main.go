@@ -82,7 +82,7 @@ func main() {
 		log.Printf("[AAM] Backend escuchando en http://localhost:%s", cfg.Port)
 		log.Printf("[AAM] Endpoints lector ESP32: /device/health, /device/status, /device/attendance, /device/sync")
 		if cfg.SeedDemo && cfg.Storage != "supabase" {
-			log.Printf("[AAM] Demo login admin: admin@aam.edu.ar / admin123 | preceptor: preceptor@aam.edu.ar / preceptor123")
+			log.Printf("[AAM] Demo login dirección: admin / 12345678 | preceptor: prece / 12345678")
 			log.Printf("[AAM] Demo API Keys totems: %s | %s", store.DemoTotemHallKey, store.DemoTotemTallerKey)
 		}
 		if err := httpSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {

@@ -68,20 +68,24 @@ type Course struct {
 	LateToleranceMinutes int       `json:"late_tolerance_minutes"`
 	StudentCount         int       `json:"student_count"`
 	PairedCount          int       `json:"paired_count"`
+	WorkshopGroupCount   int       `json:"workshop_group_count"`
 	IsActive             bool      `json:"is_active"`
 	CreatedAt            time.Time `json:"created_at"`
 }
 
 type Student struct {
-	ID         string    `json:"id"`
-	FirstName  string    `json:"first_name"`
-	LastName   string    `json:"last_name"`
-	DNI        string    `json:"dni"`
-	CourseID   string    `json:"course_id"`
-	CourseName string    `json:"course_name"`
-	NfcUID     *string   `json:"nfc_uid"`
-	IsActive   bool      `json:"is_active"`
-	CreatedAt  time.Time `json:"created_at"`
+	ID         string  `json:"id"`
+	FirstName  string  `json:"first_name"`
+	LastName   string  `json:"last_name"`
+	DNI        string  `json:"dni"`
+	CourseID   string  `json:"course_id"`
+	CourseName string  `json:"course_name"`
+	NfcUID     *string `json:"nfc_uid"`
+	// Grupo de taller (opcional, como máximo uno y siempre de su propio curso).
+	WorkshopGroupID   *string   `json:"workshop_group_id"`
+	WorkshopGroupName string    `json:"workshop_group_name"`
+	IsActive          bool      `json:"is_active"`
+	CreatedAt         time.Time `json:"created_at"`
 }
 
 func (s Student) FullName() string {
@@ -193,4 +197,41 @@ type BatchSyncResult struct {
 	Accepted   []string        `json:"accepted"`
 	Duplicated []string        `json:"duplicated"`
 	Rejected   []SyncRejection `json:"rejected"`
+}
+
+// Account es una cuenta de usuario del panel (dirección o preceptor).
+// Username es el nombre con el que se inicia sesión (columna email en la base).
+type Account struct {
+	ID        string    `json:"id"`
+	Username  string    `json:"username"`
+	FullName  string    `json:"full_name"`
+	Role      string    `json:"role"`
+	IsActive  bool      `json:"is_active"`
+	CourseIDs []string  `json:"course_ids"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// WorkshopGroup es un grupo de taller dentro de un curso. Label es la letra ("A", "B"...)
+// y Name el nombre para mostrar ("Taller A").
+type WorkshopGroup struct {
+	ID           string    `json:"id"`
+	CourseID     string    `json:"course_id"`
+	Label        string    `json:"label"`
+	Name         string    `json:"name"`
+	StudentCount int       `json:"student_count"`
+	CreatedAt    time.Time `json:"created_at"`
+}
+
+// MaxWorkshopGroups es la cantidad máxima de grupos por curso (letras A a Z).
+const MaxWorkshopGroups = 26
+
+// WorkshopGroupName devuelve el nombre visible de un grupo a partir de su letra.
+func WorkshopGroupName(label string) string { return "Taller " + label }
+
+// NextWorkshopLabel devuelve la letra que sigue a las existentes (A, B, C...).
+func NextWorkshopLabel(existing int) (string, error) {
+	if existing >= MaxWorkshopGroups {
+		return "", NewError(409, "El curso ya tiene el máximo de grupos de taller (A a Z).")
+	}
+	return string(rune('A' + existing)), nil
 }

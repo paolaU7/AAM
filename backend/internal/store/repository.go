@@ -31,6 +31,20 @@ type CreateCourseInput struct {
 	LateToleranceMinutes int
 }
 
+type CreateUserInput struct {
+	Username string
+	FullName string
+	Password string
+	Role     string // domain.RoleAdmin (dirección) o domain.RoleOperator (preceptor)
+}
+
+type UpdateUserInput struct {
+	Username string
+	FullName string
+	IsActive bool
+	Password string // vacío = no cambia
+}
+
 type ManualAttendanceInput struct {
 	StudentID      string
 	Status         string
@@ -57,6 +71,14 @@ type Repository interface {
 	GetUserByEmail(ctx context.Context, email string) (*domain.User, error)
 	GetUserByID(ctx context.Context, id string) (*domain.User, error)
 
+	// Cuentas (dirección y preceptores)
+	ListAccounts(ctx context.Context) ([]domain.Account, error)
+	CreateAccount(ctx context.Context, in CreateUserInput) (domain.Account, error)
+	UpdateAccount(ctx context.Context, id string, in UpdateUserInput) (domain.Account, error)
+	DeleteAccount(ctx context.Context, id string) error
+	// SetPreceptorCourses reemplaza los cursos asignados a un preceptor.
+	SetPreceptorCourses(ctx context.Context, preceptorID string, courseIDs []string) (domain.Account, error)
+
 	// Settings
 	GetSchoolConfig(ctx context.Context) (domain.SchoolConfig, error)
 	UpdateSchoolConfig(ctx context.Context, cfg domain.SchoolConfig) (domain.SchoolConfig, error)
@@ -72,6 +94,14 @@ type Repository interface {
 	CreateStudent(ctx context.Context, in CreateStudentInput) (domain.Student, error)
 	UpdateStudent(ctx context.Context, id string, in UpdateStudentInput) (domain.Student, error)
 	DeleteStudent(ctx context.Context, id string) error
+
+	// Grupos de taller por curso. Las letras son consecutivas (A, B, C...): se crea
+	// siempre la siguiente y solo se puede eliminar la última.
+	ListWorkshopGroups(ctx context.Context, courseID string) ([]domain.WorkshopGroup, error)
+	CreateWorkshopGroup(ctx context.Context, courseID string) (domain.WorkshopGroup, error)
+	DeleteWorkshopGroup(ctx context.Context, groupID string) error
+	// SetStudentWorkshopGroup asigna (o con groupID vacío, quita) el grupo de un alumno.
+	SetStudentWorkshopGroup(ctx context.Context, studentID, groupID string) (domain.Student, error)
 
 	FindCardOwner(ctx context.Context, uid string) (*domain.CardOwner, error)
 	AssignCard(ctx context.Context, studentID, uid, assignedBy string, forceReassign bool) (domain.Student, error)
