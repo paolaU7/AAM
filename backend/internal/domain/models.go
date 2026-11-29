@@ -138,6 +138,8 @@ type AttendanceRecord struct {
 	AttendanceDate string    `json:"attendance_date"`
 	Note           string    `json:"note"`
 	RecordedBy     *string   `json:"recorded_by,omitempty"`
+	// RecordedByName: quién cargó o corrigió el registro a mano (vacío si fue automático).
+	RecordedByName string    `json:"recorded_by_name"`
 	CreatedAt      time.Time `json:"created_at"`
 }
 

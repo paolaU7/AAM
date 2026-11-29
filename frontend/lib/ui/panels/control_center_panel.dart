@@ -253,7 +253,7 @@ class _LiveFeedCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 9),
                 decoration: BoxDecoration(
-                  border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: 0.08))),
+                  border: Border(bottom: BorderSide(color: theme.border)),
                 ),
                 child: Row(
                   children: [

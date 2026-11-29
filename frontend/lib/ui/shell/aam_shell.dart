@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../core/theme/aam_theme.dart';
 import '../../core/widgets/aam_widgets.dart';
+import '../../data/models/preceptor_models.dart';
 import '../../state/aam_controller.dart';
 import '../panels/accounts_panel.dart';
 import '../panels/attendance_panel.dart';
@@ -35,7 +38,7 @@ class AamShell extends StatelessWidget {
         drawer: wide
             ? null
             : Drawer(
-                backgroundColor: AamColors.night,
+                backgroundColor: AamThemeController.instance.bg,
                 child: _Sidebar(controller: controller, inDrawer: true),
               ),
         body: Row(
@@ -110,23 +113,23 @@ class _Sidebar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = AamThemeController.instance;
     final onlineCount = controller.totems.where((t) => t.online).length;
-    final user = controller.currentUser;
 
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xF00A1230), Color(0xE60C1535)],
+          colors: [theme.sidebarTop, theme.sidebarBottom],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),
-        border: Border(right: BorderSide(color: AamColors.sidebarBorder)),
+        border: Border(right: BorderSide(color: theme.sidebarBorder)),
       ),
       child: Column(
         children: [
+          // Logo centrado respecto del menú.
           Container(
             height: kAamHeaderHeight + 16,
-            padding: const EdgeInsets.symmetric(horizontal: 30),
-            alignment: Alignment.centerLeft,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            alignment: Alignment.center,
             child: const AamBrandMark(size: 58),
           ),
           Expanded(
@@ -151,9 +154,9 @@ class _Sidebar extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: AamColors.sidebarHover,
+                    color: theme.sidebarHover,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AamColors.sidebarBorder),
+                    border: Border.all(color: theme.sidebarBorder),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -174,7 +177,7 @@ class _Sidebar extends StatelessWidget {
                       const SizedBox(height: 8),
                       Text(
                         'Portal cautivo del lector: WiFi AAM-Setup (192.168.4.1)',
-                        style: theme.monoText(size: 11, color: AamColors.darkTextSec).copyWith(height: 1.5),
+                        style: theme.monoText(size: 11, color: theme.textSec).copyWith(height: 1.5),
                       ),
                     ],
                   ),
@@ -182,38 +185,7 @@ class _Sidebar extends StatelessWidget {
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(26, 12, 14, 26),
-            child: Row(
-              children: [
-                _Avatar(initials: aamInitials(user?.fullName), size: 54),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        user?.fullName ?? '',
-                        style: theme.uiText(size: 14, weight: FontWeight.w600),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        user?.email ?? '',
-                        style: theme.uiText(size: 12, color: AamColors.darkTextSec),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Cerrar sesión',
-                  onPressed: controller.logout,
-                  icon: const Icon(Icons.logout_rounded, size: 18, color: AamColors.darkTextSec),
-                ),
-              ],
-            ),
-          ),
+          const SizedBox(height: 20),
         ],
       ),
     );
@@ -242,13 +214,13 @@ class _Avatar extends StatelessWidget {
                 end: Alignment.bottomRight,
               )
             : null,
-        color: filled ? null : Colors.white.withValues(alpha: 0.04),
-        border: Border.all(color: Colors.white.withValues(alpha: filled ? 0.5 : 0.55), width: 1.5),
+        color: filled ? null : theme.surface,
+        border: Border.all(color: filled ? Colors.white.withValues(alpha: 0.5) : theme.border, width: 1.5),
         boxShadow: filled ? [BoxShadow(color: AamColors.primaryLight.withValues(alpha: 0.4), blurRadius: 16)] : null,
       ),
       child: Text(
         initials,
-        style: theme.uiText(size: size * 0.34, weight: FontWeight.w700, color: Colors.white),
+        style: theme.uiText(size: size * 0.34, weight: FontWeight.w700, color: filled ? Colors.white : theme.text),
       ),
     );
   }
@@ -293,7 +265,7 @@ class _SidebarTileState extends State<_SidebarTile> {
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
           decoration: BoxDecoration(
             gradient: selected ? AamColors.brandGradient : null,
-            color: selected ? null : (_hover ? AamColors.sidebarHover : Colors.transparent),
+            color: selected ? null : (_hover ? theme.sidebarHover : Colors.transparent),
             borderRadius: BorderRadius.circular(14),
             border: selected ? Border.all(color: Colors.white.withValues(alpha: 0.18)) : null,
             boxShadow: selected
@@ -318,7 +290,9 @@ class _SidebarTileState extends State<_SidebarTile> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
-                    color: selected ? Colors.white.withValues(alpha: 0.22) : widget.badgeColor.withValues(alpha: 0.18),
+                    color: selected
+                        ? Colors.white.withValues(alpha: 0.22)
+                        : widget.badgeColor.withValues(alpha: theme.isDark ? 0.18 : 0.14),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
@@ -326,7 +300,7 @@ class _SidebarTileState extends State<_SidebarTile> {
                     style: theme.monoText(
                       size: 10.5,
                       weight: FontWeight.w700,
-                      color: selected ? Colors.white : widget.badgeColor,
+                      color: selected ? Colors.white : theme.tint(widget.badgeColor),
                     ),
                   ),
                 ),
@@ -375,7 +349,13 @@ class _Topbar extends StatelessWidget {
             ),
             const SizedBox(width: 14),
           ],
-          if (!narrow) ...[_SearchPill(controller: controller), const SizedBox(width: 16)],
+          if (!narrow && _SearchPill.hintFor(controller) != null) ...[
+            _SearchPill(
+              key: ValueKey('search-${controller.activeSection.name}-${controller.studentsCoursesTab}'),
+              controller: controller,
+            ),
+            const SizedBox(width: 16),
+          ],
           IconButton(
             tooltip: 'Actualizar datos',
             onPressed: controller.loadingData ? null : controller.refreshAll,
@@ -390,7 +370,14 @@ class _Topbar extends StatelessWidget {
             tooltip: 'Cuenta',
             offset: const Offset(0, 56),
             onSelected: (v) {
-              if (v == 'logout') controller.logout();
+              switch (v) {
+                case 'logout':
+                  controller.logout();
+                case 'theme_dark':
+                  controller.setAdminLightMode(false);
+                case 'theme_light':
+                  controller.setAdminLightMode(true);
+              }
             },
             itemBuilder: (_) => [
               PopupMenuItem<String>(
@@ -403,6 +390,14 @@ class _Topbar extends StatelessWidget {
                   ],
                 ),
               ),
+              const PopupMenuDivider(),
+              PopupMenuItem<String>(
+                enabled: false,
+                height: 28,
+                child: Text('TEMA', style: theme.monoText(size: 11, color: theme.textMuted, letterSpacing: 1)),
+              ),
+              _themeItem('theme_dark', Icons.dark_mode_outlined, 'Modo oscuro', theme.isDark),
+              _themeItem('theme_light', Icons.light_mode_outlined, 'Modo claro', !theme.isDark),
               const PopupMenuDivider(),
               PopupMenuItem<String>(
                 value: 'logout',
@@ -421,96 +416,98 @@ class _Topbar extends StatelessWidget {
       ),
     );
   }
-}
 
-/// Buscador en píldora: salta rápido a cualquier sección de la consola.
-class _SearchPill extends StatelessWidget {
-  const _SearchPill({required this.controller});
-  final AamController controller;
-
-  @override
-  Widget build(BuildContext context) {
+  PopupMenuItem<String> _themeItem(String value, IconData icon, String label, bool active) {
     final theme = AamThemeController.instance;
-    return SizedBox(
-      width: 280,
-      child: Autocomplete<_NavItem>(
-        displayStringForOption: (o) => o.label,
-        optionsBuilder: (value) {
-          final q = value.text.trim().toLowerCase();
-          if (q.isEmpty) return const Iterable<_NavItem>.empty();
-          return _visibleNavItems(controller).where((n) => n.label.toLowerCase().contains(q));
-        },
-        onSelected: (item) {
-          controller.setSection(item.section);
-          FocusManager.instance.primaryFocus?.unfocus();
-        },
-        fieldViewBuilder: (context, textCtrl, focus, onSubmit) {
-          return TextField(
-            controller: textCtrl,
-            focusNode: focus,
-            onSubmitted: (_) {
-              onSubmit();
-              textCtrl.clear();
-            },
-            style: theme.uiText(size: 14),
-            decoration: InputDecoration(
-              hintText: 'Buscar...',
-              isDense: true,
-              fillColor: Colors.white.withValues(alpha: 0.08),
-              prefixIcon: Icon(Icons.search_rounded, color: theme.text, size: 22),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(30),
-                borderSide: BorderSide(color: theme.border),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(30),
-                borderSide: BorderSide(color: theme.border),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(30),
-                borderSide: const BorderSide(color: AamColors.primaryLight, width: 1.3),
-              ),
-            ),
-          );
-        },
-        optionsViewBuilder: (context, onSelected, options) {
-          return Align(
-            alignment: Alignment.topLeft,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Material(
-                color: AamColors.dialogBg,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(color: theme.border),
-                ),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 280, maxHeight: 260),
-                  child: ListView(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    shrinkWrap: true,
-                    children: [
-                      for (final o in options)
-                        ListTile(
-                          dense: true,
-                          leading: Icon(o.icon, size: 20, color: theme.textSec),
-                          title: Text(o.label, style: theme.uiText(size: 14)),
-                          onTap: () => onSelected(o),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
+    return PopupMenuItem<String>(
+      value: value,
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: active ? theme.accent : theme.textSec),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(label, style: theme.uiText(size: 13.5, weight: active ? FontWeight.w700 : FontWeight.w500)),
+          ),
+          if (active) Icon(Icons.check_rounded, size: 18, color: theme.accent),
+        ],
       ),
     );
   }
 }
 
-/// Campana con alertas reales: estado de sincronización y tótems vinculando.
+/// Lupa de la barra superior: filtra los datos de la sección actual (no navega).
+/// Solo aparece en las secciones que la necesitan; Cuentas y Asistencia tienen su
+/// propia búsqueda dentro de la sección.
+class _SearchPill extends StatefulWidget {
+  const _SearchPill({super.key, required this.controller});
+  final AamController controller;
+
+  /// Texto de ayuda según la sección; null = la sección no usa esta lupa.
+  static String? hintFor(AamController c) => switch (c.activeSection) {
+    AamNavSection.totems => 'Buscar tótem o ubicación…',
+    AamNavSection.studentsCourses => c.studentsCoursesTab == 0 ? 'Buscar alumno, DNI o curso…' : 'Buscar curso…',
+    _ => null,
+  };
+
+  @override
+  State<_SearchPill> createState() => _SearchPillState();
+}
+
+class _SearchPillState extends State<_SearchPill> {
+  late final TextEditingController _text = TextEditingController(text: widget.controller.searchQuery);
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = AamThemeController.instance;
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(30),
+      borderSide: BorderSide(color: theme.border),
+    );
+    return SizedBox(
+      width: 300,
+      child: TextField(
+        controller: _text,
+        onChanged: (v) {
+          widget.controller.setSearchQuery(v);
+          setState(() {});
+        },
+        style: theme.uiText(size: 14),
+        decoration: InputDecoration(
+          hintText: _SearchPill.hintFor(widget.controller),
+          isDense: true,
+          fillColor: theme.isDark ? Colors.white.withValues(alpha: 0.08) : Colors.white.withValues(alpha: 0.85),
+          prefixIcon: Icon(Icons.search_rounded, color: theme.text, size: 22),
+          suffixIcon: _text.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Limpiar búsqueda',
+                  icon: Icon(Icons.close_rounded, size: 18, color: theme.textSec),
+                  onPressed: () {
+                    _text.clear();
+                    widget.controller.setSearchQuery('');
+                    setState(() {});
+                  },
+                ),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+          border: border,
+          enabledBorder: border,
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(30),
+            borderSide: BorderSide(color: theme.accent, width: 1.3),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Campana con alertas reales: avisos de preceptores, sincronización y tótems.
 class _NotificationsBell extends StatelessWidget {
   const _NotificationsBell({required this.controller});
   final AamController controller;
@@ -520,29 +517,52 @@ class _NotificationsBell extends StatelessWidget {
     final theme = AamThemeController.instance;
     final pairing = controller.totems.where((t) => t.isPairing).toList();
     final offline = controller.totems.where((t) => !t.online).toList();
-    final alerts = pairing.length + offline.length + (controller.sseConnected ? 0 : 1);
+    final unread = controller.notices.where((n) => !n.isRead).toList();
+    final alerts = unread.length + pairing.length + offline.length + (controller.sseConnected ? 0 : 1);
 
-    return PopupMenuButton<AamNavSection>(
+    return PopupMenuButton<String>(
       tooltip: 'Notificaciones',
       offset: const Offset(0, 52),
-      onSelected: controller.setSection,
+      onSelected: (v) {
+        if (v.startsWith('notice:')) {
+          final n = controller.notices.firstWhere((x) => x.id == v.substring(7));
+          showNoticeDialog(context, controller, n);
+        } else if (v == 'notices:all') {
+          showNoticesInbox(context, controller);
+        } else if (v.startsWith('nav:')) {
+          controller.setSection(AamNavSection.values.byName(v.substring(4)));
+        }
+      },
       itemBuilder: (_) => [
-        PopupMenuItem<AamNavSection>(enabled: false, child: Text('Notificaciones', style: theme.displayText(size: 20))),
+        PopupMenuItem<String>(enabled: false, child: Text('Notificaciones', style: theme.displayText(size: 20))),
         if (alerts == 0)
-          PopupMenuItem<AamNavSection>(
+          PopupMenuItem<String>(
             enabled: false,
             child: Text('Todo en orden.', style: theme.uiText(size: 13, color: theme.textSec)),
           ),
-        if (!controller.sseConnected)
-          _alert(Icons.bolt_rounded, AamColors.warning, 'Sin SSE: sincronizando por HTTP', AamNavSection.controlCenter),
-        for (final t in pairing)
+        for (final n in unread.take(5))
           _alert(
-            Icons.nfc_rounded,
-            AamColors.cyan,
-            '${t.name} en vinculación (${t.formattedTimer})',
-            AamNavSection.totems,
+            Icons.campaign_rounded,
+            AamColors.gold,
+            'El preceptor ${n.senderName} ha enviado un nuevo aviso',
+            'notice:${n.id}',
           ),
-        for (final t in offline) _alert(Icons.wifi_off_rounded, AamColors.danger, '${t.name} sin conexión', AamNavSection.totems),
+        if (!controller.sseConnected)
+          _alert(Icons.bolt_rounded, AamColors.warning, 'Sin SSE: sincronizando por HTTP', 'nav:controlCenter'),
+        for (final t in pairing)
+          _alert(Icons.nfc_rounded, AamColors.cyan, '${t.name} en vinculación (${t.formattedTimer})', 'nav:totems'),
+        for (final t in offline) _alert(Icons.wifi_off_rounded, AamColors.danger, '${t.name} sin conexión', 'nav:totems'),
+        const PopupMenuDivider(),
+        PopupMenuItem<String>(
+          value: 'notices:all',
+          child: Row(
+            children: [
+              Icon(Icons.inbox_outlined, size: 18, color: theme.textSec),
+              const SizedBox(width: 10),
+              Flexible(child: Text('Ver todos los avisos (${controller.notices.length})', style: theme.uiText(size: 13))),
+            ],
+          ),
+        ),
       ],
       child: Stack(
         clipBehavior: Clip.none,
@@ -551,7 +571,26 @@ class _NotificationsBell extends StatelessWidget {
             padding: const EdgeInsets.all(8),
             child: Icon(Icons.notifications_none_rounded, color: theme.text, size: 28),
           ),
-          if (alerts > 0)
+          if (unread.isNotEmpty)
+            Positioned(
+              right: 2,
+              top: 2,
+              child: Container(
+                constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                padding: const EdgeInsets.symmetric(horizontal: 5),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AamColors.pink,
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(color: theme.bg, width: 1.5),
+                ),
+                child: Text(
+                  '${unread.length}',
+                  style: theme.uiText(size: 10.5, weight: FontWeight.w800, color: Colors.white),
+                ),
+              ),
+            )
+          else if (alerts > 0)
             Positioned(
               right: 6,
               top: 6,
@@ -561,7 +600,7 @@ class _NotificationsBell extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: AamColors.pink,
                   shape: BoxShape.circle,
-                  border: Border.all(color: AamColors.night, width: 1.5),
+                  border: Border.all(color: theme.bg, width: 1.5),
                 ),
               ),
             ),
@@ -570,17 +609,120 @@ class _NotificationsBell extends StatelessWidget {
     );
   }
 
-  PopupMenuItem<AamNavSection> _alert(IconData icon, Color color, String text, AamNavSection target) {
+  PopupMenuItem<String> _alert(IconData icon, Color color, String text, String value) {
     final theme = AamThemeController.instance;
-    return PopupMenuItem<AamNavSection>(
-      value: target,
+    return PopupMenuItem<String>(
+      value: value,
       child: Row(
         children: [
-          Icon(icon, size: 18, color: color),
+          Icon(icon, size: 18, color: theme.tint(color)),
           const SizedBox(width: 10),
           Flexible(child: Text(text, style: theme.uiText(size: 13))),
         ],
       ),
     );
   }
+}
+
+String _noticeDate(DateTime d) {
+  final l = d.toLocal();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(l.day)}/${two(l.month)}/${l.year} ${two(l.hour)}:${two(l.minute)}';
+}
+
+/// Muestra un aviso completo y lo marca como leído.
+Future<void> showNoticeDialog(BuildContext context, AamController controller, Notice n) async {
+  final theme = AamThemeController.instance;
+  unawaited(controller.markNoticeRead(n).catchError((_) {}));
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Aviso de preceptor'),
+      content: SizedBox(
+        width: 480,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'El preceptor ${n.senderName} ha enviado un nuevo aviso',
+              style: theme.uiText(size: 14, weight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            Text(_noticeDate(n.createdAt), style: theme.uiText(size: 12.5, color: theme.textSec)),
+            const SizedBox(height: 16),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: theme.surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: theme.border),
+              ),
+              child: SelectableText(n.message, style: theme.uiText(size: 14.5, height: 1.5)),
+            ),
+          ],
+        ),
+      ),
+      actions: [ElevatedButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cerrar'))],
+    ),
+  );
+}
+
+/// Bandeja con todos los avisos recibidos (leídos y sin leer).
+Future<void> showNoticesInbox(BuildContext context, AamController controller) async {
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => AnimatedBuilder(
+      animation: controller,
+      builder: (ctx, _) {
+        final theme = AamThemeController.instance;
+        final list = controller.notices;
+        return AlertDialog(
+          title: const Text('Avisos de preceptores'),
+          content: SizedBox(
+            width: 560,
+            height: 460,
+            child: list.isEmpty
+                ? Center(
+                    child: Text('Todavía no llegaron avisos.', style: theme.uiText(color: theme.textSec)),
+                  )
+                : ListView.separated(
+                    itemCount: list.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    itemBuilder: (_, i) {
+                      final n = list[i];
+                      return Material(
+                        color: n.isRead ? theme.surface : AamColors.gold.withValues(alpha: 0.12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: BorderSide(color: n.isRead ? theme.border : AamColors.gold.withValues(alpha: 0.5)),
+                        ),
+                        child: ListTile(
+                          leading: Icon(
+                            n.isRead ? Icons.drafts_outlined : Icons.mark_email_unread_outlined,
+                            color: n.isRead ? theme.textSec : theme.tint(AamColors.gold),
+                          ),
+                          title: Text(
+                            n.senderName,
+                            style: theme.uiText(size: 14, weight: n.isRead ? FontWeight.w500 : FontWeight.w700),
+                          ),
+                          subtitle: Text(
+                            n.message,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.uiText(size: 12.5, color: theme.textSec),
+                          ),
+                          trailing: Text(_noticeDate(n.createdAt), style: theme.uiText(size: 11.5, color: theme.textSec)),
+                          onTap: () => showNoticeDialog(ctx, controller, n),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cerrar'))],
+        );
+      },
+    ),
+  );
 }

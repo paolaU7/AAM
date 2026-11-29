@@ -50,12 +50,13 @@ const (
 		       COALESCE(d.name, CASE WHEN ar.device_id IS NULL THEN 'Carga Manual' ELSE 'Tótem' END),
 		       ar.status::text,
 		       CASE WHEN ar.source = 'manual' AND ar.device_id IS NOT NULL THEN 'dni' ELSE ar.source::text END,
-		       ar.entry_timestamp, TO_CHAR(` + sbAttDate + `, 'YYYY-MM-DD'), ar.registered_by::text, ar.created_at
+		       ar.entry_timestamp, TO_CHAR(` + sbAttDate + `, 'YYYY-MM-DD'), ar.registered_by::text, COALESCE(ru.full_name, ''), ar.created_at
 		FROM attendance_records ar
 		JOIN students s ON s.id = ar.student_id
 		JOIN courses c ON c.id = ar.course_id
 		JOIN specialties sp ON sp.id = c.specialty_id
-		LEFT JOIN devices d ON d.id = ar.device_id`
+		LEFT JOIN devices d ON d.id = ar.device_id
+		LEFT JOIN users ru ON ru.id = ar.registered_by`
 
 	sbStudentSelect = `
 		SELECT s.id::text, s.first_name, s.last_name, COALESCE(s.document_number, ''), s.course_id::text,
@@ -811,7 +812,7 @@ func (p *SupabaseStore) TouchTotem(_ context.Context, id string, seenAt time.Tim
 func scanRecord(row pgx.Row, rec *domain.AttendanceRecord) error {
 	return row.Scan(&rec.ID, &rec.StudentID, &rec.StudentName, &rec.StudentDNI,
 		&rec.CourseID, &rec.CourseName, &rec.TotemID, &rec.TotemName,
-		&rec.Status, &rec.Source, &rec.EntryTimestamp, &rec.AttendanceDate, &rec.RecordedBy, &rec.CreatedAt)
+		&rec.Status, &rec.Source, &rec.EntryTimestamp, &rec.AttendanceDate, &rec.RecordedBy, &rec.RecordedByName, &rec.CreatedAt)
 }
 
 func (p *SupabaseStore) getRecord(ctx context.Context, q interface {

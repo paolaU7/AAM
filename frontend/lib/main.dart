@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'core/theme/aam_theme.dart';
 import 'state/aam_controller.dart';
 import 'ui/login/login_screen.dart';
+import 'ui/preceptor/preceptor_shell.dart';
 import 'ui/shell/aam_shell.dart';
 
 void main() {
@@ -20,11 +21,14 @@ class AamApp extends StatelessWidget {
     return AnimatedBuilder(
       animation: Listenable.merge([theme, controller]),
       builder: (context, _) {
+        // El modo claro aplica solo al panel de administración.
+        theme.setDark(!(controller.isAdmin && controller.adminLightMode), notify: false);
         return MaterialApp(
           title: 'AAM — Automatic Attendance Manager',
           debugShowCheckedModeBanner: false,
           theme: theme.buildThemeData(),
-          home: _buildHome(),
+          // Al cambiar de modo se reconstruye todo (los widgets constantes también leen el tema).
+          home: KeyedSubtree(key: ValueKey(theme.isDark), child: _buildHome()),
         );
       },
     );
@@ -50,6 +54,10 @@ class AamApp extends StatelessWidget {
     }
     if (!controller.isAuthenticated) {
       return LoginScreen(controller: controller);
+    }
+    // Dirección usa el panel de administración; los preceptores, su panel mobile-first.
+    if (!controller.isAdmin) {
+      return PreceptorShell(controller: controller);
     }
     return AamShell(controller: controller);
   }

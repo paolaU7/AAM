@@ -208,9 +208,8 @@ class _AttendancePanelState extends State<AttendancePanel> {
                       ),
                     ),
                   )
-                : SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: DataTable(
+                : AamFullWidthTable(
+                    table: DataTable(
                       columns: const [
                         DataColumn(label: Text('Hora')),
                         DataColumn(label: Text('Alumno')),

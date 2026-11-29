@@ -30,32 +30,46 @@ class AccountsPanel extends StatelessWidget {
             AamCard(
               child: Text('Solo las cuentas de dirección pueden administrar cuentas.', style: theme.uiText(color: theme.textSec)),
             )
-          else ...[
-            _AccountsCard(
-              controller: controller,
-              title: 'Cuentas de dirección',
-              subtitle: 'Personal de dirección: acceso completo al panel de administración.',
-              role: 'admin',
-              accounts: direccion,
-              accent: AamColors.sky,
+          else
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final left = _AccountsCard(
+                  controller: controller,
+                  title: 'Dirección',
+                  subtitle: 'Acceso completo al panel de administración.',
+                  role: 'admin',
+                  accounts: direccion,
+                  accent: AamColors.sky,
+                );
+                final right = _AccountsCard(
+                  controller: controller,
+                  title: 'Preceptores',
+                  subtitle: 'Cada uno ve solo los cursos que tiene asignados.',
+                  role: 'operator',
+                  accounts: preceptores,
+                  accent: AamColors.teal,
+                );
+                // Lado a lado mientras haya espacio; en pantallas chicas, una debajo de la otra.
+                if (constraints.maxWidth < 900) {
+                  return Column(children: [left, const SizedBox(height: 22), right]);
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: left),
+                    const SizedBox(width: 22),
+                    Expanded(child: right),
+                  ],
+                );
+              },
             ),
-            const SizedBox(height: 22),
-            _AccountsCard(
-              controller: controller,
-              title: 'Cuentas de preceptores',
-              subtitle: 'Cada preceptor verá únicamente los cursos que tenga asignados para cargar la asistencia diaria.',
-              role: 'operator',
-              accounts: preceptores,
-              accent: AamColors.teal,
-            ),
-          ],
         ],
       ),
     );
   }
 }
 
-class _AccountsCard extends StatelessWidget {
+class _AccountsCard extends StatefulWidget {
   const _AccountsCard({
     required this.controller,
     required this.title,
@@ -72,13 +86,30 @@ class _AccountsCard extends StatelessWidget {
   final List<Account> accounts;
   final Color accent;
 
+  @override
+  State<_AccountsCard> createState() => _AccountsCardState();
+}
+
+class _AccountsCardState extends State<_AccountsCard> {
+  String _query = '';
+
+  AamController get controller => widget.controller;
+  String get role => widget.role;
   bool get _isPreceptor => role == 'operator';
 
   @override
   Widget build(BuildContext context) {
     final theme = AamThemeController.instance;
+    final title = widget.title;
+    final subtitle = widget.subtitle;
+    final courseNames = {for (final c in controller.courses) c.id: c.name};
+    // Lupa de esta tabla: busca por nombre, usuario o (preceptores) cursos asignados.
+    final accounts = [
+      for (final a in widget.accounts)
+        if (aamMatches(_query, [a.fullName, a.username, for (final id in a.courseIds) courseNames[id] ?? ''])) a,
+    ];
     return AamCard(
-      accent: accent,
+      accent: widget.accent,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -94,14 +125,115 @@ class _AccountsCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
+          TextField(
+            onChanged: (v) => setState(() => _query = v),
+            decoration: InputDecoration(
+              isDense: true,
+              hintText: _isPreceptor ? 'Buscar preceptor, usuario o curso…' : 'Buscar por nombre o usuario…',
+              prefixIcon: const Icon(Icons.search_rounded, size: 20),
+            ),
+          ),
+          const SizedBox(height: 10),
           if (accounts.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 18),
-              child: Text('No hay cuentas cargadas.', style: theme.uiText(color: theme.textSec)),
+              child: Text(
+                widget.accounts.isEmpty ? 'No hay cuentas cargadas.' : 'Ninguna cuenta coincide con "$_query".',
+                style: theme.uiText(color: theme.textSec),
+              ),
+            )
+          else
+            AamFullWidthTable(
+              table: DataTable(
+                columnSpacing: 16,
+                horizontalMargin: 10,
+                dataRowMinHeight: 56,
+                dataRowMaxHeight: 72,
+                columns: [
+                  const DataColumn(label: Text('Cuenta')),
+                  const DataColumn(label: Text('Estado')),
+                  if (_isPreceptor) const DataColumn(label: Text('Cursos')),
+                  const DataColumn(label: Text('Acciones')),
+                ],
+                rows: [for (final a in accounts) _row(context, a, courseNames)],
+              ),
             ),
-          for (final a in accounts) _AccountRow(controller: controller, account: a, onEdit: () => _openAccountForm(context, a)),
         ],
       ),
+    );
+  }
+
+  DataRow _row(BuildContext context, Account a, Map<String, String> courseNames) {
+    final theme = AamThemeController.instance;
+    final actions = _AccountActions(controller: controller, account: a);
+    final assigned = [for (final id in a.courseIds) courseNames[id] ?? '—'];
+    return DataRow(
+      cells: [
+        // Nombre y, debajo, el usuario con el que inicia sesión.
+        DataCell(
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(a.fullName, style: theme.uiText(weight: FontWeight.w700)),
+                  if (actions.isSelf) ...[const SizedBox(width: 8), const AamPill(label: 'Vos', color: AamColors.info)],
+                ],
+              ),
+              Text(a.username, style: theme.monoText(size: 11.5, color: theme.textSec)),
+            ],
+          ),
+        ),
+        DataCell(AamPill(label: a.isActive ? 'Activa' : 'Deshabilitada', color: a.isActive ? AamColors.success : theme.textSec)),
+        if (_isPreceptor)
+          DataCell(
+            assigned.isEmpty
+                ? Text('Sin cursos', style: theme.uiText(size: 12.5, color: theme.tint(AamColors.warning)))
+                : Tooltip(
+                    message: assigned.join(', '),
+                    child: Text(assigned.join(', '), overflow: TextOverflow.ellipsis, style: theme.uiText(size: 13)),
+                  ),
+          ),
+        DataCell(
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_isPreceptor)
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: 'Asignar cursos',
+                  onPressed: () => actions.openCourseAssignment(context),
+                  icon: Icon(Icons.class_outlined, size: 19, color: theme.tint(AamColors.teal)),
+                ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: 'Editar cuenta',
+                onPressed: () => _openAccountForm(context, a),
+                icon: const Icon(Icons.edit_outlined, size: 19),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: a.isActive ? 'Deshabilitar cuenta' : 'Habilitar cuenta',
+                onPressed: actions.isSelf ? null : () => actions.toggleActive(context),
+                icon: Icon(
+                  a.isActive ? Icons.block_rounded : Icons.check_circle_outline_rounded,
+                  size: 19,
+                  color: actions.isSelf ? null : theme.tint(a.isActive ? AamColors.warning : AamColors.success),
+                ),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: 'Eliminar cuenta',
+                onPressed: actions.isSelf ? null : () => actions.delete(context),
+                icon: Icon(Icons.delete_outline_rounded, size: 19, color: actions.isSelf ? null : theme.tint(AamColors.danger)),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -192,102 +324,16 @@ class _AccountsCard extends StatelessWidget {
   }
 }
 
-class _AccountRow extends StatelessWidget {
-  const _AccountRow({required this.controller, required this.account, required this.onEdit});
+/// Acciones sobre una cuenta (habilitar, eliminar, asignar cursos), usadas por la tabla.
+class _AccountActions {
+  const _AccountActions({required this.controller, required this.account});
 
   final AamController controller;
   final Account account;
-  final VoidCallback onEdit;
 
-  bool get _isSelf => controller.currentUser?.id == account.id;
+  bool get isSelf => controller.currentUser?.id == account.id;
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = AamThemeController.instance;
-    final courseNames = {for (final c in controller.courses) c.id: c.name};
-    final assigned = [for (final id in account.courseIds) courseNames[id] ?? '—'];
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: theme.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.border),
-      ),
-      child: Wrap(
-        spacing: 12,
-        runSpacing: 10,
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(account.fullName, style: theme.uiText(size: 15, weight: FontWeight.w700)),
-                    AamPill(
-                      label: account.isActive ? 'Activa' : 'Deshabilitada',
-                      color: account.isActive ? AamColors.success : theme.textSec,
-                    ),
-                    if (_isSelf) const AamPill(label: 'Tu cuenta', color: AamColors.info),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text('Usuario: ${account.username}', style: theme.monoText(size: 12, color: theme.textSec)),
-                if (!account.isAdmin) ...[
-                  const SizedBox(height: 8),
-                  if (assigned.isEmpty)
-                    Text('Sin cursos asignados', style: theme.uiText(size: 12.5, color: AamColors.warning))
-                  else
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [for (final n in assigned) AamPill(label: n, color: AamColors.violet)],
-                    ),
-                ],
-              ],
-            ),
-          ),
-          Wrap(
-            spacing: 4,
-            children: [
-              if (!account.isAdmin)
-                AamSecondaryButton(
-                  label: 'Asignar cursos',
-                  icon: Icons.class_outlined,
-                  color: AamColors.teal,
-                  onPressed: () => _openCourseAssignment(context),
-                ),
-              IconButton(tooltip: 'Editar cuenta', onPressed: onEdit, icon: const Icon(Icons.edit_outlined, size: 19)),
-              IconButton(
-                tooltip: account.isActive ? 'Deshabilitar cuenta' : 'Habilitar cuenta',
-                onPressed: _isSelf ? null : () => _toggleActive(context),
-                icon: Icon(
-                  account.isActive ? Icons.block_rounded : Icons.check_circle_outline_rounded,
-                  size: 19,
-                  color: _isSelf ? null : (account.isActive ? AamColors.warning : AamColors.success),
-                ),
-              ),
-              IconButton(
-                tooltip: 'Eliminar cuenta',
-                onPressed: _isSelf ? null : () => _delete(context),
-                icon: Icon(Icons.delete_outline_rounded, size: 19, color: _isSelf ? null : AamColors.danger),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _toggleActive(BuildContext context) async {
+  Future<void> toggleActive(BuildContext context) async {
     try {
       await controller.updateAccount(account, isActive: !account.isActive);
       if (context.mounted) {
@@ -298,7 +344,7 @@ class _AccountRow extends StatelessWidget {
     }
   }
 
-  Future<void> _delete(BuildContext context) async {
+  Future<void> delete(BuildContext context) async {
     final ok = await showAamConfirm(
       context,
       title: 'Eliminar cuenta',
@@ -317,7 +363,7 @@ class _AccountRow extends StatelessWidget {
     }
   }
 
-  Future<void> _openCourseAssignment(BuildContext context) async {
+  Future<void> openCourseAssignment(BuildContext context) async {
     final theme = AamThemeController.instance;
     final selected = {...account.courseIds};
     // Cursos que ya tiene otro preceptor (un curso tiene un solo preceptor).

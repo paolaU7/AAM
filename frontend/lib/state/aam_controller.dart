@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/models/aam_models.dart';
+import '../data/models/preceptor_models.dart';
 import '../data/services/aam_api_client.dart';
 import '../data/services/sse_client.dart';
 
@@ -13,6 +14,7 @@ class AamController extends ChangeNotifier {
   AamController({AamApiClient? api}) : api = api ?? AamApiClient();
 
   static const _tokenKey = 'aam_jwt_token';
+  static const _lightModeKey = 'aam_admin_light_mode';
 
   final AamApiClient api;
 
@@ -24,6 +26,15 @@ class AamController extends ChangeNotifier {
 
   AamNavSection activeSection = AamNavSection.controlCenter;
 
+  /// Búsqueda de la sección actual (barra superior). Se limpia al cambiar de sección.
+  String searchQuery = '';
+
+  /// Apartado activo de "Alumnos y cursos": 0 = Alumnos, 1 = Cursos.
+  int studentsCoursesTab = 0;
+
+  /// Preferencia de modo claro del panel de administración (se guarda en el navegador).
+  bool adminLightMode = false;
+
   DashboardSummary? summary;
   SchoolSettings? settings;
   List<Totem> totems = [];
@@ -31,6 +42,10 @@ class AamController extends ChangeNotifier {
   List<Student> students = [];
   List<AttendanceItem> attendance = [];
   List<Account> accounts = [];
+
+  /// Avisos de preceptores a Dirección (bandeja del panel de administración).
+  List<Notice> notices = [];
+  int get unreadNotices => notices.where((n) => !n.isRead).length;
 
   final Map<String, LiveScanState> scanStates = {};
   final List<PairingHistoryEntry> pairingHistory = [];
@@ -51,6 +66,7 @@ class AamController extends ChangeNotifier {
     notifyListeners();
     try {
       final prefs = await SharedPreferences.getInstance();
+      adminLightMode = prefs.getBool(_lightModeKey) ?? false;
       final saved = prefs.getString(_tokenKey);
       if (saved != null && saved.isNotEmpty) {
         api.token = saved;
@@ -88,6 +104,9 @@ class AamController extends ChangeNotifier {
     students = [];
     attendance = [];
     accounts = [];
+    notices = [];
+    searchQuery = '';
+    studentsCoursesTab = 0;
     workshopGroups.clear();
     activeSection = AamNavSection.controlCenter;
     scanStates.clear();
@@ -100,11 +119,43 @@ class AamController extends ChangeNotifier {
   void setSection(AamNavSection section) {
     if (activeSection == section) return;
     activeSection = section;
+    searchQuery = '';
     notifyListeners();
   }
 
+  /// Refleja un cambio de nombre hecho desde el perfil propio.
+  void updateCurrentUserName(String fullName) {
+    final u = currentUser;
+    if (u == null) return;
+    currentUser = AuthUser(id: u.id, email: u.email, fullName: fullName, role: u.role);
+    notifyListeners();
+  }
+
+  void setSearchQuery(String q) {
+    if (searchQuery == q) return;
+    searchQuery = q;
+    notifyListeners();
+  }
+
+  void setStudentsCoursesTab(int tab) {
+    if (studentsCoursesTab == tab) return;
+    studentsCoursesTab = tab;
+    searchQuery = '';
+    notifyListeners();
+  }
+
+  /// Alterna modo claro/oscuro del panel de administración y guarda la preferencia.
+  Future<void> setAdminLightMode(bool light) async {
+    adminLightMode = light;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_lightModeKey, light);
+  }
+
   Future<void> refreshAll() async {
-    if (!isAuthenticated) return;
+    // Los datos del panel de administración son solo para dirección; los preceptores
+    // usan su propio panel (PreceptorController).
+    if (!isAuthenticated || !isAdmin) return;
     loadingData = true;
     notifyListeners();
     try {
@@ -123,6 +174,7 @@ class AamController extends ChangeNotifier {
       attendance = results[4] as List<AttendanceItem>;
       settings = results[5] as SchoolSettings;
       accounts = isAdmin ? await api.listAccounts() : [];
+      await loadNotices();
       errorMessage = null;
     } catch (e) {
       errorMessage = e.toString();
@@ -153,6 +205,7 @@ class AamController extends ChangeNotifier {
 
   void _startRealtime() {
     _stopRealtime();
+    if (!isAdmin) return;
     final tok = api.token;
     if (tok != null && tok.isNotEmpty) {
       final url = '${api.baseUrl}/api/events/stream?token=${Uri.encodeComponent(tok)}';
@@ -251,6 +304,9 @@ class AamController extends ChangeNotifier {
             }
           }
           notifyListeners();
+        case 'notice_created':
+          // Un preceptor envió un aviso: se actualiza la bandeja (la campana lo muestra).
+          unawaited(loadNotices());
         case 'attendance_recorded':
           unawaited(refreshAll());
       }
@@ -375,6 +431,26 @@ class AamController extends ChangeNotifier {
     final updated = await api.setStudentWorkshopGroup(student.id, groupId);
     students = [for (final s in students) s.id == updated.id ? updated : s];
     await loadWorkshopGroups(student.courseId);
+  }
+
+  // ---------- Avisos de preceptores ----------
+
+  Future<void> loadNotices() async {
+    if (!isAdmin) return;
+    try {
+      notices = await api.listNotices();
+      notifyListeners();
+    } catch (_) {
+      // Si el almacenamiento no soporta avisos, la bandeja queda vacía.
+    }
+  }
+
+  /// Marca un aviso como leído (al abrirlo).
+  Future<void> markNoticeRead(Notice n) async {
+    if (n.isRead) return;
+    final updated = await api.readNotice(n.id);
+    notices = [for (final x in notices) x.id == updated.id ? updated : x];
+    notifyListeners();
   }
 
   // ---------- Cuentas ----------

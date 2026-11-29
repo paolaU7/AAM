@@ -14,7 +14,11 @@ class TotemsPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = AamThemeController.instance;
-    final totems = controller.totems;
+    // Lupa de la barra superior: filtra por nombre, ubicación o prefijo de la clave.
+    final totems = [
+      for (final t in controller.totems)
+        if (aamMatches(controller.searchQuery, [t.name, t.location, t.apiKeyPrefix])) t,
+    ];
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(40, 8, 40, 40),
@@ -60,6 +64,15 @@ class TotemsPanel extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 18),
+          if (totems.isEmpty)
+            AamCard(
+              child: Text(
+                controller.totems.isEmpty
+                    ? 'Todavía no hay tótems registrados.'
+                    : 'Ningún tótem coincide con "${controller.searchQuery}".',
+                style: theme.uiText(color: theme.textSec),
+              ),
+            ),
           for (final t in totems) ...[
             _TotemCard(
               totem: t,

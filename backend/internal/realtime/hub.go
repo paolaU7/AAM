@@ -218,6 +218,16 @@ func (h *Hub) BroadcastPairingSuccess(totemID, cardUID string, st domain.Student
 	})
 }
 
+// BroadcastNotice avisa en vivo a Dirección que un preceptor envió un aviso.
+func (h *Hub) BroadcastNotice(n domain.Notice) {
+	h.broadcast("notice_created", map[string]any{
+		"id":          n.ID,
+		"sender_id":   n.SenderID,
+		"sender_name": n.SenderName,
+		"created_at":  n.CreatedAt,
+	})
+}
+
 func (h *Hub) BroadcastAttendanceRecorded(res domain.DeviceIngestResult) {
 	if res.Record == nil {
 		return

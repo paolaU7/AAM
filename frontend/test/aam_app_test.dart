@@ -129,8 +129,8 @@ void main() {
     await tester.tap(find.text('Cuentas').first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Cuentas de dirección'), findsOneWidget);
-    expect(find.text('Cuentas de preceptores'), findsOneWidget);
+    expect(find.text('Dirección'), findsOneWidget);
+    expect(find.text('Preceptores'), findsOneWidget);
 
     await tester.tap(find.text('Ajustes').first);
     await tester.pump();

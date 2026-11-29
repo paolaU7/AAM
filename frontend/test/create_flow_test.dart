@@ -115,6 +115,18 @@ MockClient fakeBackend() {
       accounts.add(a);
       return json(a, 201);
     }
+    if (m == 'GET' && p == '/api/notices') return json([]);
+    if (m == 'PUT' && p.startsWith('/api/notices/') && p.endsWith('/read')) {
+      return json({
+        'id': p.split('/')[3],
+        'sender_id': 'p1',
+        'sender_name': 'Laura Gómez',
+        'message': 'Mensaje completo del aviso',
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+        'read_at': DateTime.now().toUtc().toIso8601String(),
+        'read_by': 'Administrador',
+      });
+    }
     return json({'detail': 'no implementado en el backend falso: $m $p'}, 404);
   });
 }

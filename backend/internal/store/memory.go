@@ -23,7 +23,10 @@ type MemoryStore struct {
 	// preceptorCourses: id de preceptor -> ids de cursos asignados.
 	preceptorCourses map[string][]string
 	workshopGroups   map[string]domain.WorkshopGroup
-	seeded           bool
+	// Panel de preceptores: retiros por id de registro de asistencia y certificados.
+	earlyDepartures map[string]domain.EarlyDeparture
+	certificates    map[string]memCertificate
+	seeded          bool
 }
 
 func NewMemoryStore() *MemoryStore {

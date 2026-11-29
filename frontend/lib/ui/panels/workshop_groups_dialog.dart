@@ -135,9 +135,9 @@ class _WorkshopGroupsManagerState extends State<_WorkshopGroupsManager> {
     final withoutGroup = students.where((s) => !s.hasWorkshopGroup).length;
 
     return Scaffold(
-      backgroundColor: AamColors.dialogBg,
+      backgroundColor: theme.dialogBg,
       appBar: AppBar(
-        backgroundColor: AamColors.dialogBg,
+        backgroundColor: theme.dialogBg,
         surfaceTintColor: Colors.transparent,
         title: Text('Talleres de ${widget.course.name}', style: theme.displayText(size: 24)),
         actions: [

@@ -19,6 +19,9 @@ import (
 
 const maxRequestBodyBytes = 1 << 20 // 1 MiB
 
+// maxCertificateUploadBytes: límite para subir certificados médicos (archivo de 5 MB en base64).
+const maxCertificateUploadBytes = 8 << 20
+
 type ctxKey string
 
 const (
@@ -88,51 +91,84 @@ func (s *Server) Router() http.Handler {
 			r.Use(s.requireUserJWT)
 
 			r.Get("/auth/me", s.handleMe)
-			r.Get("/dashboard/summary", s.handleDashboardSummary)
 
-			r.Group(func(r chi.Router) {
-				r.Use(s.requireAdmin)
-				r.Get("/accounts", s.handleListAccounts)
-				r.Post("/accounts", s.handleCreateAccount)
-				r.Put("/accounts/{id}", s.handleUpdateAccount)
-				r.Delete("/accounts/{id}", s.handleDeleteAccount)
-				r.Put("/accounts/{id}/courses", s.handleSetPreceptorCourses)
+			// Perfil propio: el usuario sale del token, nunca de la URL.
+			r.Get("/me/profile", s.handleGetMyProfile)
+			r.Put("/me/profile", s.handleUpdateMyProfile)
+			r.Put("/me/password", s.handleChangeMyPassword)
+			r.Get("/me/avatar", s.handleGetMyAvatar)
+			r.Put("/me/avatar", s.handleSetMyAvatar)
+
+			// Panel de preceptores: cada handler valida que el curso/alumno sea del preceptor.
+			r.Route("/preceptor", func(r chi.Router) {
+				r.Get("/courses", s.handlePrecCourses)
+				r.Get("/courses/{id}/attendance", s.handlePrecDayAttendance)
+				r.Put("/courses/{id}/attendance/{studentId}", s.handlePrecSetAttendance)
+				r.Get("/courses/{id}/students", s.handlePrecCourseStudents)
+				r.Get("/students/{id}", s.handlePrecStudentProfile)
+				r.Get("/students/{id}/attendance", s.handlePrecStudentHistory)
+				r.Put("/students/{id}/bracelet", s.handlePrecAssignBracelet)
+				r.Delete("/students/{id}/bracelet", s.handlePrecUnlinkBracelet)
+				r.Get("/students/{id}/early-departures", s.handlePrecListDepartures)
+				r.Post("/students/{id}/early-departures", s.handlePrecCreateDeparture)
+				r.Get("/students/{id}/certificates", s.handlePrecListCertificates)
+				r.Post("/students/{id}/certificates", s.handlePrecCreateCertificate)
+				r.Get("/certificates/{id}/file", s.handlePrecCertificateFile)
+				r.Post("/notices", s.handleCreateNotice)
+				r.Get("/notices", s.handleMyNotices)
 			})
 
-			r.Get("/settings", s.handleGetSettings)
-			r.Put("/settings", s.handleUpdateSettings)
+			// Panel de administración: solo cuentas de dirección.
+			r.Group(func(r chi.Router) {
+				r.Use(s.requireAdmin)
+				r.Get("/dashboard/summary", s.handleDashboardSummary)
+				r.Get("/notices", s.handleListNotices)
+				r.Put("/notices/{id}/read", s.handleReadNotice)
 
-			r.Get("/courses", s.handleListCourses)
-			r.Post("/courses", s.handleCreateCourse)
-			r.Delete("/courses/{id}", s.handleDeleteCourse)
-			r.Get("/courses/{id}/workshop-groups", s.handleListWorkshopGroups)
-			r.Post("/courses/{id}/workshop-groups", s.handleCreateWorkshopGroup)
-			r.Delete("/workshop-groups/{id}", s.handleDeleteWorkshopGroup)
-			r.Put("/students/{id}/workshop-group", s.handleSetStudentWorkshopGroup)
+				r.Group(func(r chi.Router) {
+					r.Use(s.requireAdmin)
+					r.Get("/accounts", s.handleListAccounts)
+					r.Post("/accounts", s.handleCreateAccount)
+					r.Put("/accounts/{id}", s.handleUpdateAccount)
+					r.Delete("/accounts/{id}", s.handleDeleteAccount)
+					r.Put("/accounts/{id}/courses", s.handleSetPreceptorCourses)
+				})
 
-			r.Get("/students", s.handleListStudents)
-			r.Post("/students", s.handleCreateStudent)
-			r.Put("/students/{id}", s.handleUpdateStudent)
-			r.Delete("/students/{id}", s.handleDeleteStudent)
-			r.Put("/students/{id}/card", s.handleAssignCard)
-			r.Delete("/students/{id}/card", s.handleUnlinkCard)
-			r.Get("/cards", s.handleListCards)
+				r.Get("/settings", s.handleGetSettings)
+				r.Put("/settings", s.handleUpdateSettings)
 
-			r.Get("/totems", s.handleListTotems)
-			r.Post("/totems", s.handleCreateTotem)
-			r.Patch("/totems/{id}", s.handleUpdateTotem)
-			r.Post("/totems/{id}/revoke", s.handleRevokeTotem)
-			r.Post("/totems/{id}/restore", s.handleRestoreTotem)
-			r.Post("/totems/{id}/rotate-key", s.handleRotateTotemKey)
-			r.Post("/totems/{id}/mode", s.handleSetTotemMode)
-			r.Post("/totems/{id}/simulate-scan", s.handleSimulateScan)
+				r.Get("/courses", s.handleListCourses)
+				r.Post("/courses", s.handleCreateCourse)
+				r.Delete("/courses/{id}", s.handleDeleteCourse)
+				r.Get("/courses/{id}/workshop-groups", s.handleListWorkshopGroups)
+				r.Post("/courses/{id}/workshop-groups", s.handleCreateWorkshopGroup)
+				r.Delete("/workshop-groups/{id}", s.handleDeleteWorkshopGroup)
+				r.Put("/students/{id}/workshop-group", s.handleSetStudentWorkshopGroup)
 
-			r.Get("/attendance", s.handleListAttendance)
-			r.Post("/attendance/manual", s.handleManualAttendance)
-			r.Patch("/attendance/{id}", s.handleUpdateAttendance)
-			r.Get("/attendance/export.csv", s.handleExportCSV)
+				r.Get("/students", s.handleListStudents)
+				r.Post("/students", s.handleCreateStudent)
+				r.Put("/students/{id}", s.handleUpdateStudent)
+				r.Delete("/students/{id}", s.handleDeleteStudent)
+				r.Put("/students/{id}/card", s.handleAssignCard)
+				r.Delete("/students/{id}/card", s.handleUnlinkCard)
+				r.Get("/cards", s.handleListCards)
 
-			r.Get("/events/stream", s.handleEventStream)
+				r.Get("/totems", s.handleListTotems)
+				r.Post("/totems", s.handleCreateTotem)
+				r.Patch("/totems/{id}", s.handleUpdateTotem)
+				r.Post("/totems/{id}/revoke", s.handleRevokeTotem)
+				r.Post("/totems/{id}/restore", s.handleRestoreTotem)
+				r.Post("/totems/{id}/rotate-key", s.handleRotateTotemKey)
+				r.Post("/totems/{id}/mode", s.handleSetTotemMode)
+				r.Post("/totems/{id}/simulate-scan", s.handleSimulateScan)
+
+				r.Get("/attendance", s.handleListAttendance)
+				r.Post("/attendance/manual", s.handleManualAttendance)
+				r.Patch("/attendance/{id}", s.handleUpdateAttendance)
+				r.Get("/attendance/export.csv", s.handleExportCSV)
+
+				r.Get("/events/stream", s.handleEventStream)
+			})
 		})
 	})
 
@@ -143,7 +179,13 @@ func limitBodySize(limit int64) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.Body != nil {
-				r.Body = http.MaxBytesReader(w, r.Body, limit)
+				l := limit
+				// Los certificados médicos llevan un archivo (máx. 5 MB, ~6,7 MB en base64).
+				if (r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/certificates")) ||
+					(r.Method == http.MethodPut && strings.HasSuffix(r.URL.Path, "/me/avatar")) {
+					l = maxCertificateUploadBytes
+				}
+				r.Body = http.MaxBytesReader(w, r.Body, l)
 			}
 			next.ServeHTTP(w, r)
 		})

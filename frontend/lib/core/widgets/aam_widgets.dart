@@ -41,7 +41,12 @@ class AamCard extends StatelessWidget {
     if (onTap != null) {
       content = Material(
         color: Colors.transparent,
-        child: InkWell(borderRadius: br, onTap: onTap, hoverColor: Colors.white.withValues(alpha: 0.03), child: content),
+        child: InkWell(
+          borderRadius: br,
+          onTap: onTap,
+          hoverColor: theme.isDark ? Colors.white.withValues(alpha: 0.03) : const Color(0x0A1A2445),
+          child: content,
+        ),
       );
     }
 
@@ -50,7 +55,9 @@ class AamCard extends StatelessWidget {
         borderRadius: br,
         gradient: backgroundColor == null
             ? LinearGradient(
-                colors: [Colors.white.withValues(alpha: 0.075), Colors.white.withValues(alpha: 0.035)],
+                colors: theme.isDark
+                    ? [Colors.white.withValues(alpha: 0.075), Colors.white.withValues(alpha: 0.035)]
+                    : [Colors.white.withValues(alpha: 0.88), Colors.white.withValues(alpha: 0.66)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               )
@@ -58,7 +65,11 @@ class AamCard extends StatelessWidget {
         color: backgroundColor,
         boxShadow: [
           if (glow != null) BoxShadow(color: glow.withValues(alpha: 0.18), blurRadius: 26, spreadRadius: -4),
-          BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 24, offset: const Offset(0, 10)),
+          BoxShadow(
+            color: theme.isDark ? Colors.black.withValues(alpha: 0.25) : const Color(0x1A1A2445),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
         ],
       ),
       child: ClipRRect(borderRadius: br, child: content),
@@ -89,7 +100,9 @@ class _GradientBorderPainter extends CustomPainter {
       ).createShader(rect);
     } else {
       paint.shader = LinearGradient(
-        colors: [Colors.white.withValues(alpha: 0.22), fallback.withValues(alpha: 0.08), Colors.white.withValues(alpha: 0.14)],
+        colors: AamThemeController.instance.isDark
+            ? [Colors.white.withValues(alpha: 0.22), fallback.withValues(alpha: 0.08), Colors.white.withValues(alpha: 0.14)]
+            : [const Color(0x331A2445), const Color(0x141A2445), const Color(0x261A2445)],
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
       ).createShader(rect);
@@ -201,6 +214,7 @@ class AamPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = AamThemeController.instance;
+    final fg = theme.tint(color);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
       decoration: BoxDecoration(
@@ -211,12 +225,12 @@ class AamPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (icon != null) ...[Icon(icon, size: 13, color: color), const SizedBox(width: 5)],
+          if (icon != null) ...[Icon(icon, size: 13, color: fg), const SizedBox(width: 5)],
           Text(
             label,
             style: mono
-                ? theme.monoText(size: 11.5, weight: FontWeight.w600, color: color)
-                : theme.uiText(size: 12, weight: FontWeight.w600, color: color),
+                ? theme.monoText(size: 11.5, weight: FontWeight.w600, color: fg)
+                : theme.uiText(size: 12, weight: FontWeight.w600, color: fg),
           ),
         ],
       ),
@@ -304,7 +318,7 @@ class AamPrimaryButton extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: disabled ? null : AamColors.brandGradient,
-        color: disabled ? Colors.white.withValues(alpha: 0.08) : null,
+        color: disabled ? theme.surfaceStrong : null,
         borderRadius: BorderRadius.circular(14),
         boxShadow: disabled
             ? null
@@ -351,7 +365,7 @@ class AamSecondaryButton extends StatelessWidget {
         style: theme.uiText(size: 13, weight: FontWeight.w600, color: fg),
       ),
       style: OutlinedButton.styleFrom(
-        backgroundColor: Colors.white.withValues(alpha: 0.05),
+        backgroundColor: theme.isDark ? Colors.white.withValues(alpha: 0.05) : Colors.white.withValues(alpha: 0.7),
         side: BorderSide(color: color?.withValues(alpha: 0.5) ?? theme.border),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -413,7 +427,7 @@ void showAamSnack(BuildContext context, String message, {bool isError = false}) 
             Expanded(child: Text(message, style: theme.uiText(size: 13.5))),
           ],
         ),
-        backgroundColor: AamColors.dialogBg,
+        backgroundColor: theme.dialogBg,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
@@ -544,4 +558,43 @@ class _AamTextControllersState extends State<AamTextControllers> {
 
   @override
   Widget build(BuildContext context) => widget.builder(context, _controllers);
+}
+
+/// Tabla que ocupa todo el ancho disponible. Si las columnas no entran (pantallas
+/// chicas), se puede desplazar horizontalmente en lugar de comprimirse.
+class AamFullWidthTable extends StatelessWidget {
+  const AamFullWidthTable({super.key, required this.table});
+
+  final DataTable table;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: constraints.maxWidth),
+          child: table,
+        ),
+      ),
+    );
+  }
+}
+
+/// Coincidencia de búsqueda sin distinguir mayúsculas ni tildes.
+bool aamMatches(String query, Iterable<String> fields) {
+  String norm(String s) {
+    const from = 'áéíóúüñÁÉÍÓÚÜÑ';
+    const to = 'aeiouunAEIOUUN';
+    final b = StringBuffer();
+    for (final ch in s.split('')) {
+      final i = from.indexOf(ch);
+      b.write(i >= 0 ? to[i] : ch);
+    }
+    return b.toString().toLowerCase();
+  }
+
+  final q = norm(query.trim());
+  if (q.isEmpty) return true;
+  return norm(fields.join(' ')).contains(q);
 }

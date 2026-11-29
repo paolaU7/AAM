@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'dart:typed_data';
 import '../models/aam_models.dart';
+import '../models/preceptor_models.dart';
 
 class AamApiException implements Exception {
   AamApiException(this.statusCode, this.message);
@@ -372,5 +374,181 @@ class AamApiClient {
       body: jsonEncode({'workshop_group_id': groupId}),
     );
     return Student.fromJson(_decode(res) as Map<String, dynamic>);
+  }
+
+  // ---------- Panel de preceptores ----------
+
+  /// Cursos asignados al preceptor, con la asistencia de hoy.
+  Future<(String, List<PreceptorCourse>)> precCourses() async {
+    final res = await _client.get(Uri.parse('$baseUrl/api/preceptor/courses'), headers: _headers(jsonBody: false));
+    final data = _decode(res) as Map<String, dynamic>;
+    final list = [for (final c in (data['courses'] as List<dynamic>? ?? const [])) PreceptorCourse.fromJson(c as Map<String, dynamic>)];
+    return ((data['date'] ?? '').toString(), list);
+  }
+
+  Future<DayAttendance> precDayAttendance(String courseId, {String? date}) async {
+    final uri = Uri.parse('$baseUrl/api/preceptor/courses/$courseId/attendance')
+        .replace(queryParameters: {if (date != null && date.isNotEmpty) 'date': date});
+    final res = await _client.get(uri, headers: _headers(jsonBody: false));
+    return DayAttendance.fromJson(_decode(res) as Map<String, dynamic>);
+  }
+
+  Future<DayAttendanceRow> precSetAttendance(String courseId, String studentId, String status, {String? date}) async {
+    final res = await _client.put(
+      Uri.parse('$baseUrl/api/preceptor/courses/$courseId/attendance/$studentId'),
+      headers: _headers(),
+      body: jsonEncode({'status': status, 'date': ?date}),
+    );
+    return DayAttendanceRow.fromJson(_decode(res) as Map<String, dynamic>);
+  }
+
+  Future<List<Student>> precCourseStudents(String courseId) async {
+    final res = await _client.get(Uri.parse('$baseUrl/api/preceptor/courses/$courseId/students'), headers: _headers(jsonBody: false));
+    return [for (final e in _decode(res) as List<dynamic>) Student.fromJson(e as Map<String, dynamic>)];
+  }
+
+  Future<StudentProfile> precStudentProfile(String studentId) async {
+    final res = await _client.get(Uri.parse('$baseUrl/api/preceptor/students/$studentId'), headers: _headers(jsonBody: false));
+    return StudentProfile.fromJson(_decode(res) as Map<String, dynamic>);
+  }
+
+  Future<List<AttendanceHistoryItem>> precStudentHistory(String studentId, {int days = 60}) async {
+    final res = await _client.get(
+      Uri.parse('$baseUrl/api/preceptor/students/$studentId/attendance?days=$days'),
+      headers: _headers(jsonBody: false),
+    );
+    return [for (final e in _decode(res) as List<dynamic>) AttendanceHistoryItem.fromJson(e as Map<String, dynamic>)];
+  }
+
+  Future<Student> precAssignBracelet(String studentId, String uid, {bool force = false}) async {
+    final res = await _client.put(
+      Uri.parse('$baseUrl/api/preceptor/students/$studentId/bracelet'),
+      headers: _headers(),
+      body: jsonEncode({'nfc_uid': uid, 'force_reassign': force}),
+    );
+    return Student.fromJson(_decode(res) as Map<String, dynamic>);
+  }
+
+  Future<void> precUnlinkBracelet(String studentId) async {
+    final res = await _client.delete(Uri.parse('$baseUrl/api/preceptor/students/$studentId/bracelet'), headers: _headers(jsonBody: false));
+    _decode(res);
+  }
+
+  Future<List<EarlyDeparture>> precEarlyDepartures(String studentId) async {
+    final res = await _client.get(
+      Uri.parse('$baseUrl/api/preceptor/students/$studentId/early-departures'),
+      headers: _headers(jsonBody: false),
+    );
+    return [for (final e in _decode(res) as List<dynamic>) EarlyDeparture.fromJson(e as Map<String, dynamic>)];
+  }
+
+  Future<EarlyDeparture> precCreateEarlyDeparture(String studentId, {required String time, required String reason}) async {
+    final res = await _client.post(
+      Uri.parse('$baseUrl/api/preceptor/students/$studentId/early-departures'),
+      headers: _headers(),
+      body: jsonEncode({'time': time, 'reason': reason}),
+    );
+    return EarlyDeparture.fromJson(_decode(res) as Map<String, dynamic>);
+  }
+
+  Future<List<MedicalCertificate>> precCertificates(String studentId) async {
+    final res = await _client.get(
+      Uri.parse('$baseUrl/api/preceptor/students/$studentId/certificates'),
+      headers: _headers(jsonBody: false),
+    );
+    return [for (final e in _decode(res) as List<dynamic>) MedicalCertificate.fromJson(e as Map<String, dynamic>)];
+  }
+
+  Future<MedicalCertificate> precCreateCertificate(
+    String studentId, {
+    required String startDate,
+    required String endDate,
+    String notes = '',
+    String? fileName,
+    String? contentType,
+    Uint8List? fileBytes,
+  }) async {
+    final res = await _client.post(
+      Uri.parse('$baseUrl/api/preceptor/students/$studentId/certificates'),
+      headers: _headers(),
+      body: jsonEncode({
+        'start_date': startDate,
+        'end_date': endDate,
+        'notes': notes,
+        if (fileBytes != null) ...{'file_name': fileName, 'content_type': contentType, 'file_base64': base64Encode(fileBytes)},
+      }),
+    );
+    return MedicalCertificate.fromJson(_decode(res) as Map<String, dynamic>);
+  }
+
+  /// Descarga el archivo de un certificado (bytes y tipo).
+  Future<(Uint8List, String)> precCertificateFile(String certificateId) async {
+    final res = await _client.get(
+      Uri.parse('$baseUrl/api/preceptor/certificates/$certificateId/file'),
+      headers: _headers(jsonBody: false),
+    );
+    if (res.statusCode != 200) {
+      _decode(res);
+    }
+    return (res.bodyBytes, res.headers['content-type'] ?? 'application/octet-stream');
+  }
+
+  // ---------- Perfil propio y avisos ----------
+
+  Future<MyProfile> getMyProfile() async {
+    final res = await _client.get(Uri.parse('$baseUrl/api/me/profile'), headers: _headers(jsonBody: false));
+    return MyProfile.fromJson(_decode(res) as Map<String, dynamic>);
+  }
+
+  Future<MyProfile> updateMyName(String fullName) async {
+    final res = await _client.put(Uri.parse('$baseUrl/api/me/profile'), headers: _headers(), body: jsonEncode({'full_name': fullName}));
+    return MyProfile.fromJson(_decode(res) as Map<String, dynamic>);
+  }
+
+  Future<void> changeMyPassword(String current, String next) async {
+    final res = await _client.put(
+      Uri.parse('$baseUrl/api/me/password'),
+      headers: _headers(),
+      body: jsonEncode({'current_password': current, 'new_password': next}),
+    );
+    _decode(res);
+  }
+
+  /// Foto de perfil propia (null si no tiene).
+  Future<Uint8List?> getMyAvatar() async {
+    final res = await _client.get(Uri.parse('$baseUrl/api/me/avatar'), headers: _headers(jsonBody: false));
+    if (res.statusCode == 404) return null;
+    if (res.statusCode != 200) _decode(res);
+    return res.bodyBytes;
+  }
+
+  Future<MyProfile> setMyAvatar(Uint8List bytes, String contentType) async {
+    final res = await _client.put(
+      Uri.parse('$baseUrl/api/me/avatar'),
+      headers: _headers(),
+      body: jsonEncode({'content_type': contentType, 'file_base64': base64Encode(bytes)}),
+    );
+    return MyProfile.fromJson(_decode(res) as Map<String, dynamic>);
+  }
+
+  Future<Notice> precSendNotice(String message) async {
+    final res = await _client.post(Uri.parse('$baseUrl/api/preceptor/notices'), headers: _headers(), body: jsonEncode({'message': message}));
+    return Notice.fromJson(_decode(res) as Map<String, dynamic>);
+  }
+
+  Future<List<Notice>> precMyNotices() async {
+    final res = await _client.get(Uri.parse('$baseUrl/api/preceptor/notices'), headers: _headers(jsonBody: false));
+    return [for (final e in _decode(res) as List<dynamic>) Notice.fromJson(e as Map<String, dynamic>)];
+  }
+
+  /// Dirección: bandeja de avisos.
+  Future<List<Notice>> listNotices() async {
+    final res = await _client.get(Uri.parse('$baseUrl/api/notices'), headers: _headers(jsonBody: false));
+    return [for (final e in _decode(res) as List<dynamic>) Notice.fromJson(e as Map<String, dynamic>)];
+  }
+
+  Future<Notice> readNotice(String id) async {
+    final res = await _client.put(Uri.parse('$baseUrl/api/notices/$id/read'), headers: _headers(jsonBody: false));
+    return Notice.fromJson(_decode(res) as Map<String, dynamic>);
   }
 }

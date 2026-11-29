@@ -16,8 +16,6 @@ class StudentsCoursesPanel extends StatefulWidget {
 }
 
 class _StudentsCoursesPanelState extends State<StudentsCoursesPanel> {
-  int _tab = 0;
-
   @override
   Widget build(BuildContext context) {
     final theme = AamThemeController.instance;
@@ -44,11 +42,14 @@ class _StudentsCoursesPanelState extends State<StudentsCoursesPanel> {
                 icon: const Icon(Icons.class_outlined),
               ),
             ],
-            selected: {_tab},
-            onSelectionChanged: (s) => setState(() => _tab = s.first),
+            selected: {widget.controller.studentsCoursesTab},
+            onSelectionChanged: (s) => widget.controller.setStudentsCoursesTab(s.first),
           ),
           const SizedBox(height: 18),
-          if (_tab == 0) _StudentsTab(controller: widget.controller) else _CoursesTab(controller: widget.controller),
+          if (widget.controller.studentsCoursesTab == 0)
+            _StudentsTab(controller: widget.controller)
+          else
+            _CoursesTab(controller: widget.controller),
           if (widget.controller.errorMessage != null) ...[
             const SizedBox(height: 12),
             Text(widget.controller.errorMessage!, style: theme.uiText(color: AamColors.danger)),
@@ -152,7 +153,11 @@ class _StudentsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = AamThemeController.instance;
-    final students = controller.students;
+    // Lupa de la barra superior: filtra por nombre, DNI, curso, taller o pulsera.
+    final students = [
+      for (final s in controller.students)
+        if (aamMatches(controller.searchQuery, [s.fullName, s.dni, s.courseName, s.workshopGroupName, s.nfcUid ?? ''])) s,
+    ];
 
     return AamCard(
       child: Column(
@@ -178,12 +183,16 @@ class _StudentsTab extends StatelessWidget {
           if (students.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 24),
-              child: Text('Todavía no hay alumnos cargados.', style: theme.uiText(color: theme.textSec)),
+              child: Text(
+                controller.students.isEmpty
+                    ? 'Todavía no hay alumnos cargados.'
+                    : 'Ningún alumno coincide con "${controller.searchQuery}".',
+                style: theme.uiText(color: theme.textSec),
+              ),
             )
           else
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: DataTable(
+            AamFullWidthTable(
+              table: DataTable(
                 columns: const [
                   DataColumn(label: Text('Alumno')),
                   DataColumn(label: Text('DNI')),
@@ -374,6 +383,10 @@ class _CoursesTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = AamThemeController.instance;
+    final courses = [
+      for (final c in controller.courses)
+        if (aamMatches(controller.searchQuery, [c.name])) c,
+    ];
     final preceptorByCourse = <String, String>{
       for (final a in controller.accounts)
         if (!a.isAdmin)
@@ -392,12 +405,17 @@ class _CoursesTab extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          if (controller.courses.isEmpty)
+          if (courses.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 24),
-              child: Text('Todavía no hay cursos. Creá el primero con "Nuevo curso".', style: theme.uiText(color: theme.textSec)),
+              child: Text(
+                controller.courses.isEmpty
+                    ? 'Todavía no hay cursos. Creá el primero con "Nuevo curso".'
+                    : 'Ningún curso coincide con "${controller.searchQuery}".',
+                style: theme.uiText(color: theme.textSec),
+              ),
             ),
-          for (final Course c in controller.courses)
+          for (final Course c in courses)
             Container(
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.all(14),
