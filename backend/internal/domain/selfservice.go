@@ -11,6 +11,27 @@ type Notice struct {
 	CreatedAt  time.Time  `json:"created_at"`
 	ReadAt     *time.Time `json:"read_at"`
 	ReadBy     string     `json:"read_by"`
+	// Status es la gestión de Dirección: pending (inicial), noted ("A tener en cuenta"),
+	// resolved o ignored. Cambiar el estado nunca duplica el aviso.
+	Status          string     `json:"status"`
+	StatusUpdatedAt *time.Time `json:"status_updated_at"`
+	StatusBy        string     `json:"status_by"`
+}
+
+const (
+	NoticePending  = "pending"
+	NoticeNoted    = "noted"
+	NoticeResolved = "resolved"
+	NoticeIgnored  = "ignored"
+)
+
+// IsValidNoticeStatus valida los estados de un aviso.
+func IsValidNoticeStatus(s string) bool {
+	switch s {
+	case NoticePending, NoticeNoted, NoticeResolved, NoticeIgnored:
+		return true
+	}
+	return false
 }
 
 // MyProfile son los datos que cada usuario ve y edita de sí mismo.

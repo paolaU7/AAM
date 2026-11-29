@@ -243,6 +243,31 @@ func (s *Server) handleListNotices(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, list)
 }
 
+// PUT /api/notices/{id}/status {"status": "pending|noted|resolved|ignored"} — solo Dirección.
+func (s *Server) handleSetNoticeStatus(w http.ResponseWriter, r *http.Request) {
+	ss, ok := s.selfStore(w)
+	if !ok {
+		return
+	}
+	var body struct {
+		Status string `json:"status"`
+	}
+	if err := decodeJSON(r, &body); err != nil {
+		writeErr(w, err)
+		return
+	}
+	if !domain.IsValidNoticeStatus(body.Status) {
+		writeErr(w, domain.NewError(400, "Estado de aviso inválido."))
+		return
+	}
+	n, err := ss.SetNoticeStatus(r.Context(), chi.URLParam(r, "id"), body.Status, userFromCtx(r).UserID)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, n)
+}
+
 // PUT /api/notices/{id}/read — Dirección marca un aviso como leído.
 func (s *Server) handleReadNotice(w http.ResponseWriter, r *http.Request) {
 	ss, ok := s.selfStore(w)

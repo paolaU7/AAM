@@ -81,6 +81,10 @@ class AamThemeController extends ChangeNotifier {
   Color get textMuted => _isDark ? AamColors.darkTextMuted : const Color(0xFF7782A0);
   Color get accent => _isDark ? AamColors.primaryLight : AamColors.primary;
   Color get dialogBg => _isDark ? AamColors.dialogBg : const Color(0xFFFFFFFF);
+  /// Fondo de filas de listas (alumnos, historial).
+  Color get row => _isDark ? const Color(0x0DFFFFFF) : const Color(0xD9FFFFFF);
+  /// Barra de navegación inferior del panel de preceptores.
+  Color get navBar => _isDark ? const Color(0xEB070E26) : const Color(0xF2FFFFFF);
   Color get sidebarTop => _isDark ? const Color(0xF00A1230) : const Color(0xF2FFFFFF);
   Color get sidebarBottom => _isDark ? const Color(0xE60C1535) : const Color(0xE6F4F6FC);
   Color get sidebarBorder => _isDark ? AamColors.sidebarBorder : const Color(0x1F1A2445);

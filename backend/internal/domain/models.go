@@ -210,7 +210,21 @@ type Account struct {
 	Role      string    `json:"role"`
 	IsActive  bool      `json:"is_active"`
 	CourseIDs []string  `json:"course_ids"`
+	HasAvatar bool      `json:"has_avatar"`
 	CreatedAt time.Time `json:"created_at"`
+}
+
+// Estructura de cursos: cuántas divisiones tiene cada año (los 7 años son fijos).
+const (
+	SchoolYears  = 7
+	MinDivisions = 3
+	MaxDivisions = 15
+)
+
+// YearDivisions es la cantidad de divisiones configurada para un año.
+type YearDivisions struct {
+	Year      int `json:"year"`
+	Divisions int `json:"divisions"`
 }
 
 // WorkshopGroup es un grupo de taller dentro de un curso. Label es la letra ("A", "B"...)

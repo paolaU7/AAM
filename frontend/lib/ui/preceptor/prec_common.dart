@@ -106,11 +106,11 @@ class StatusChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(s.icon, size: big ? 18 : 14, color: s.color),
+          Icon(s.icon, size: big ? 18 : 14, color: theme.tint(s.color)),
           const SizedBox(width: 5),
           Text(
             s.label,
-            style: theme.uiText(size: big ? 14 : 12, weight: FontWeight.w700, color: s.color),
+            style: theme.uiText(size: big ? 14 : 12, weight: FontWeight.w700, color: theme.tint(s.color)),
           ),
         ],
       ),
@@ -149,7 +149,7 @@ class StatTile extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text('$value', style: theme.displayText(size: 34, color: color)),
+              Text('$value', style: theme.displayText(size: 34, color: theme.tint(color))),
               const SizedBox(height: 2),
               Text(
                 label,

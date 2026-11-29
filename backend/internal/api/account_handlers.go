@@ -27,6 +27,14 @@ func (s *Server) handleListAccounts(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
+	// Indica qué cuentas tienen foto de perfil (para mostrarla en las tablas).
+	if ss, ok := s.Store.(store.SelfServiceStore); ok {
+		for i := range accounts {
+			if has, err := ss.HasAvatar(r.Context(), accounts[i].ID); err == nil {
+				accounts[i].HasAvatar = has
+			}
+		}
+	}
 	writeJSON(w, http.StatusOK, accounts)
 }
 

@@ -4,6 +4,7 @@ import '../../core/theme/aam_theme.dart';
 import '../../core/widgets/aam_widgets.dart';
 import '../../data/models/aam_models.dart';
 import '../../state/aam_controller.dart';
+import '../shared/notice_widgets.dart';
 
 class ControlCenterPanel extends StatelessWidget {
   const ControlCenterPanel({super.key, required this.controller});
@@ -37,6 +38,7 @@ class ControlCenterPanel extends StatelessWidget {
             subtitle: 'Acá podés seguir en vivo los tótems, las pulseras NFC y los ingresos del día ${sum?.date ?? ''}.',
           ),
           const SizedBox(height: 36),
+          HomeNoticesSection(controller: controller),
           LayoutBuilder(
             builder: (context, constraints) {
               final cols = constraints.maxWidth >= 980 ? 3 : (constraints.maxWidth >= 620 ? 2 : 1);

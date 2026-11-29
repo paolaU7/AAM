@@ -39,7 +39,8 @@ const (
 
 	// Nombre legible del curso (igual que domain.CourseName): 1.º año 1.ª división -> "1ro 1ra".
 	sbCourseName = `(c.grade_year::text || CASE c.grade_year WHEN 1 THEN 'ro' WHEN 3 THEN 'ro' WHEN 2 THEN 'do' WHEN 7 THEN 'mo' ELSE 'to' END
-		|| ' ' || c.division::text || CASE c.division WHEN 1 THEN 'ra' WHEN 3 THEN 'ra' WHEN 2 THEN 'da' WHEN 7 THEN 'ma' ELSE 'ta' END)`
+		|| ' ' || c.division::text || CASE WHEN c.division IN (1, 3) THEN 'ra' WHEN c.division = 2 THEN 'da'
+		   WHEN c.division BETWEEN 4 AND 6 THEN 'ta' WHEN c.division IN (7, 10) THEN 'ma' WHEN c.division = 9 THEN 'na' ELSE 'va' END)`
 
 	// Fecha local (Argentina) de una asistencia.
 	sbAttDate = `((ar.entry_timestamp AT TIME ZONE '` + sbTZ + `')::date)`

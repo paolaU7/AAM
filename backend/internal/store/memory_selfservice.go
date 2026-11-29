@@ -11,9 +11,10 @@ import (
 
 // Datos de autoservicio en memoria (fuera del struct principal para no tocar su constructor).
 type memSelfService struct {
-	mu      sync.Mutex
-	avatars map[string]memAvatar
-	notices map[string]domain.Notice
+	mu        sync.Mutex
+	avatars   map[string]memAvatar
+	notices   map[string]domain.Notice
+	divisions map[int]int // divisiones configuradas por año
 }
 
 type memAvatar struct {
@@ -63,7 +64,7 @@ func (m *MemoryStore) userName(id string) string {
 
 func (m *MemoryStore) CreateNotice(_ context.Context, senderID, message string) (domain.Notice, error) {
 	n := domain.Notice{ID: domain.GenerateUUID(), SenderID: senderID, SenderName: m.userName(senderID), Message: message,
-		CreatedAt: time.Now().UTC()}
+		CreatedAt: time.Now().UTC(), Status: domain.NoticePending}
 	s := m.self()
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -107,6 +108,24 @@ func (m *MemoryStore) MarkNoticeRead(_ context.Context, noticeID, readerID strin
 		n.ReadAt, n.ReadBy = &now, readerName
 		s.notices[noticeID] = n
 	}
+	return n, nil
+}
+
+func (m *MemoryStore) SetNoticeStatus(_ context.Context, noticeID, status, adminID string) (domain.Notice, error) {
+	adminName := m.userName(adminID)
+	s := m.self()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n, ok := s.notices[noticeID]
+	if !ok {
+		return domain.Notice{}, domain.NewError(404, "Aviso no encontrado.")
+	}
+	now := time.Now().UTC()
+	n.Status, n.StatusUpdatedAt, n.StatusBy = status, &now, adminName
+	if n.ReadAt == nil {
+		n.ReadAt, n.ReadBy = &now, adminName
+	}
+	s.notices[noticeID] = n
 	return n, nil
 }
 

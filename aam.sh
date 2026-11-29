@@ -9,6 +9,8 @@
 #   ./aam.sh run --supabase   Igual, pero usando la base de Supabase de backend/.env
 #   ./aam.sh docker           Todo en Docker (db + api + web) via docker compose
 #   ./aam.sh stop             Baja los contenedores de docker compose
+#   ./aam.sh migrate status   Migraciones SQL de Supabase (backend/migrations/supabase):
+#                             status | -dry-run up | up | down <versión>. Hacé backup antes.
 #
 # Variables opcionales: AAM_PORT (default 8000)
 
@@ -27,7 +29,7 @@ fail()  { echo -e "${c_red}$*${c_off}" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || fail "Falta '$1' en el PATH."; }
 
 usage() {
-  sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 BACKEND_PID=""
@@ -144,6 +146,11 @@ cmd_docker() {
   cd "$ROOT" && docker compose up --build "$@"
 }
 
+cmd_migrate() {
+  need go
+  (cd "$BACKEND_DIR" && go run ./cmd/aam-migrate "$@")
+}
+
 cmd_stop() {
   need docker
   cd "$ROOT" && docker compose down
@@ -153,6 +160,7 @@ case "${1:-}" in
   run)    shift; cmd_run "$@" ;;
   docker) shift; cmd_docker "$@" ;;
   stop)   shift; cmd_stop ;;
+  migrate) shift; cmd_migrate "$@" ;;
   ""|-h|--help|help) usage ;;
   *) usage; exit 1 ;;
 esac

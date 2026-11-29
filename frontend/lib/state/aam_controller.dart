@@ -14,7 +14,8 @@ class AamController extends ChangeNotifier {
   AamController({AamApiClient? api}) : api = api ?? AamApiClient();
 
   static const _tokenKey = 'aam_jwt_token';
-  static const _lightModeKey = 'aam_admin_light_mode';
+  /// Preferencia de tema por usuario (cada cuenta guarda la suya en el navegador).
+  static String _lightModeKey(String userId) => 'aam_light_mode_$userId';
 
   final AamApiClient api;
 
@@ -32,8 +33,11 @@ class AamController extends ChangeNotifier {
   /// Apartado activo de "Alumnos y cursos": 0 = Alumnos, 1 = Cursos.
   int studentsCoursesTab = 0;
 
-  /// Preferencia de modo claro del panel de administración (se guarda en el navegador).
-  bool adminLightMode = false;
+  /// Modo claro del usuario en sesión (Dirección o preceptor). El login es siempre oscuro.
+  bool lightMode = false;
+
+  /// Pestaña activa del panel de preceptores (se conserva al cambiar de tema).
+  int preceptorTab = 0;
 
   DashboardSummary? summary;
   SchoolSettings? settings;
@@ -43,9 +47,26 @@ class AamController extends ChangeNotifier {
   List<AttendanceItem> attendance = [];
   List<Account> accounts = [];
 
+  /// Divisiones configuradas por año (1..7). Mínimo 3.
+  Map<int, int> divisionsByYear = {for (var y = 1; y <= 7; y++) y: 3};
+
+  /// Fotos de perfil de las cuentas (id -> imagen; null = sin foto). Se cargan bajo demanda.
+  final Map<String, Uint8List?> accountAvatars = {};
+  final Set<String> _avatarRequests = {};
+
   /// Avisos de preceptores a Dirección (bandeja del panel de administración).
   List<Notice> notices = [];
   int get unreadNotices => notices.where((n) => !n.isRead).length;
+
+  /// Avisos que esperan revisión de Dirección (los de la campana).
+  List<Notice> get pendingNotices => notices.where((n) => n.isPending).toList();
+
+  /// Avisos marcados "A tener en cuenta" (se muestran en Inicio).
+  List<Notice> get notedNotices => notices.where((n) => n.isNoted).toList();
+
+  /// Avisos que siguen en las notificaciones: pendientes y "A tener en cuenta".
+  /// Los resueltos e ignorados salen de las notificaciones (quedan guardados en la base).
+  List<Notice> get activeNotices => notices.where((n) => n.isPending || n.isNoted).toList();
 
   final Map<String, LiveScanState> scanStates = {};
   final List<PairingHistoryEntry> pairingHistory = [];
@@ -66,11 +87,11 @@ class AamController extends ChangeNotifier {
     notifyListeners();
     try {
       final prefs = await SharedPreferences.getInstance();
-      adminLightMode = prefs.getBool(_lightModeKey) ?? false;
       final saved = prefs.getString(_tokenKey);
       if (saved != null && saved.isNotEmpty) {
         api.token = saved;
         currentUser = await api.me();
+        lightMode = prefs.getBool(_lightModeKey(currentUser!.id)) ?? false;
         await refreshAll();
         _startRealtime();
       }
@@ -89,6 +110,8 @@ class AamController extends ChangeNotifier {
     currentUser = user;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_tokenKey, token);
+    lightMode = prefs.getBool(_lightModeKey(user.id)) ?? false;
+    preceptorTab = 0;
     await refreshAll();
     _startRealtime();
     notifyListeners();
@@ -105,6 +128,10 @@ class AamController extends ChangeNotifier {
     attendance = [];
     accounts = [];
     notices = [];
+    lightMode = false;
+    preceptorTab = 0;
+    accountAvatars.clear();
+    _avatarRequests.clear();
     searchQuery = '';
     studentsCoursesTab = 0;
     workshopGroups.clear();
@@ -144,12 +171,20 @@ class AamController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Alterna modo claro/oscuro del panel de administración y guarda la preferencia.
-  Future<void> setAdminLightMode(bool light) async {
-    adminLightMode = light;
+  /// Alterna modo claro/oscuro y guarda la preferencia del usuario en sesión.
+  Future<void> setLightMode(bool light) async {
+    lightMode = light;
     notifyListeners();
+    final id = currentUser?.id;
+    if (id == null) return;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_lightModeKey, light);
+    await prefs.setBool(_lightModeKey(id), light);
+  }
+
+  void setPreceptorTab(int tab) {
+    if (preceptorTab == tab) return;
+    preceptorTab = tab;
+    notifyListeners();
   }
 
   Future<void> refreshAll() async {
@@ -174,6 +209,8 @@ class AamController extends ChangeNotifier {
       attendance = results[4] as List<AttendanceItem>;
       settings = results[5] as SchoolSettings;
       accounts = isAdmin ? await api.listAccounts() : [];
+      divisionsByYear = {for (final y in await api.getCourseStructure()) y.year: y.divisions};
+      _syncAvatarCache();
       await loadNotices();
       errorMessage = null;
     } catch (e) {
@@ -433,6 +470,72 @@ class AamController extends ChangeNotifier {
     await loadWorkshopGroups(student.courseId);
   }
 
+  // ---------- Fotos de perfil ----------
+
+  /// Marca para volver a pedir las fotos de cuentas que cambiaron (o ya no tienen).
+  void _syncAvatarCache() {
+    for (final a in accounts) {
+      if (!a.hasAvatar) {
+        accountAvatars[a.id] = null;
+        _avatarRequests.add(a.id);
+      } else if (accountAvatars[a.id] == null) {
+        accountAvatars.remove(a.id);
+        _avatarRequests.remove(a.id);
+      }
+    }
+  }
+
+  /// Foto de una cuenta; la primera vez la descarga y avisa cuando llega.
+  Uint8List? avatarFor(String accountId) {
+    if (!_avatarRequests.contains(accountId)) {
+      _avatarRequests.add(accountId);
+      final hasPhoto = accounts.any((a) => a.id == accountId && a.hasAvatar);
+      if (hasPhoto) {
+        api
+            .getAccountAvatar(accountId)
+            .then((bytes) {
+              accountAvatars[accountId] = bytes;
+              notifyListeners();
+            })
+            .catchError((_) {});
+      }
+    }
+    return accountAvatars[accountId];
+  }
+
+  /// Dirección cambia su propia foto (se ve en el menú de perfil y en Cuentas).
+  Future<void> updateMyAvatar(Uint8List bytes, String contentType) async {
+    await api.setMyAvatar(bytes, contentType);
+    final me = currentUser?.id;
+    if (me != null) {
+      accountAvatars[me] = bytes;
+      _avatarRequests.add(me);
+      accounts = [
+        for (final a in accounts)
+          a.id == me
+              ? Account(
+                  id: a.id,
+                  username: a.username,
+                  fullName: a.fullName,
+                  role: a.role,
+                  isActive: a.isActive,
+                  courseIds: a.courseIds,
+                  hasAvatar: true,
+                )
+              : a,
+      ];
+    }
+    notifyListeners();
+  }
+
+  // ---------- Estructura de cursos ----------
+
+  Future<void> setYearDivisions(int year, int divisions) async {
+    await api.setYearDivisions(year, divisions);
+    divisionsByYear = {...divisionsByYear, year: divisions};
+    notifyListeners();
+  }
+
   // ---------- Avisos de preceptores ----------
 
   Future<void> loadNotices() async {
@@ -449,6 +552,13 @@ class AamController extends ChangeNotifier {
   Future<void> markNoticeRead(Notice n) async {
     if (n.isRead) return;
     final updated = await api.readNotice(n.id);
+    notices = [for (final x in notices) x.id == updated.id ? updated : x];
+    notifyListeners();
+  }
+
+  /// Cambia el estado de un aviso; actualiza el mismo aviso en la lista (no lo duplica).
+  Future<void> setNoticeStatus(Notice n, String status) async {
+    final updated = await api.setNoticeStatus(n.id, status);
     notices = [for (final x in notices) x.id == updated.id ? updated : x];
     notifyListeners();
   }

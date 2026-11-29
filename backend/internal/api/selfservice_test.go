@@ -128,3 +128,42 @@ func TestSelfServiceProfileAndNotices(t *testing.T) {
 		t.Fatalf("historial del preceptor: %v", mine)
 	}
 }
+
+func TestNoticeStatuses(t *testing.T) {
+	ts, _, _ := setupTestServer(t)
+	admin := loginToken(t, ts.URL, "admin", "12345678")
+	prece := loginToken(t, ts.URL, "prece", "12345678")
+
+	_, n := apiCall(t, http.MethodPost, ts.URL+"/api/preceptor/notices", prece, map[string]any{"message": "Falta tiza en 4to 1ra."})
+	if n["status"] != "pending" {
+		t.Fatalf("un aviso nuevo debería estar pendiente: %v", n)
+	}
+	id := n["id"].(string)
+	setStatus := func(token, status string) (int, map[string]any) {
+		return apiCall(t, http.MethodPut, ts.URL+"/api/notices/"+id+"/status", token, map[string]any{"status": status})
+	}
+
+	if code, _ := setStatus(prece, "resolved"); code != http.StatusForbidden {
+		t.Fatalf("un preceptor no gestiona avisos, dio %d", code)
+	}
+	if code, _ := setStatus(admin, "archivado"); code != http.StatusBadRequest {
+		t.Fatalf("estado inválido debería dar 400, dio %d", code)
+	}
+	for _, st := range []string{"noted", "resolved", "noted", "ignored", "pending"} {
+		code, r := setStatus(admin, st)
+		if code != http.StatusOK || r["status"] != st || r["status_by"] != "Dirección AAM" || r["message"] != "Falta tiza en 4to 1ra." {
+			t.Fatalf("cambiar a %s: %d %v", st, code, r)
+		}
+	}
+
+	// Nunca se duplica: sigue habiendo un solo aviso, con su autor y contenido original.
+	req, _ := http.NewRequest(http.MethodGet, ts.URL+"/api/notices", nil)
+	req.Header.Set("Authorization", "Bearer "+admin)
+	resp, _ := http.DefaultClient.Do(req)
+	var list []map[string]any
+	_ = json.NewDecoder(resp.Body).Decode(&list)
+	resp.Body.Close()
+	if len(list) != 1 || list[0]["sender_name"] == "" || list[0]["read_at"] == nil {
+		t.Fatalf("debería haber un solo aviso, leído: %v", list)
+	}
+}

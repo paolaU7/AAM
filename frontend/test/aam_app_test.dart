@@ -112,7 +112,7 @@ void main() {
 
     await tester.tap(find.text('Asistencia'));
     await tester.pump();
-    expect(find.text('Exportar CSV'), findsOneWidget);
+    expect(find.text('Exportar Excel'), findsOneWidget);
     expect(find.text('Carga Manual'), findsNothing);
 
     await tester.tap(find.text('Alumnos y cursos').first);
@@ -123,8 +123,9 @@ void main() {
     expect(find.text('Sin taller'), findsOneWidget);
     await tester.tap(find.textContaining('Cursos ('));
     await tester.pump();
-    expect(find.text('Nuevo curso'), findsOneWidget);
-    expect(find.text('Talleres'), findsOneWidget);
+    expect(find.text('Cursos por año'), findsOneWidget);
+    expect(find.text('4.º año'), findsOneWidget);
+    expect(find.byTooltip('Talleres'), findsOneWidget);
 
     await tester.tap(find.text('Cuentas').first);
     await tester.pump();

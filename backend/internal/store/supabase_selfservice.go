@@ -29,7 +29,15 @@ const sbSelfServiceDDL = `
 		read_at    TIMESTAMPTZ,
 		read_by    UUID REFERENCES users(id) ON DELETE SET NULL
 	);
-	CREATE INDEX IF NOT EXISTS idx_aam_notices_created ON aam_notices(created_at DESC);`
+	CREATE INDEX IF NOT EXISTS idx_aam_notices_created ON aam_notices(created_at DESC);
+	-- Estado de gestión de Dirección (se agrega a la tabla si ya existía).
+	ALTER TABLE aam_notices ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'pending';
+	ALTER TABLE aam_notices ADD COLUMN IF NOT EXISTS status_updated_at TIMESTAMPTZ;
+	ALTER TABLE aam_notices ADD COLUMN IF NOT EXISTS status_by UUID REFERENCES users(id) ON DELETE SET NULL;
+	DO $$ BEGIN
+		ALTER TABLE aam_notices ADD CONSTRAINT aam_notices_status_check
+			CHECK (status IN ('pending', 'noted', 'resolved', 'ignored'));
+	EXCEPTION WHEN duplicate_object THEN NULL; END $$;`
 
 var (
 	selfServiceMu    sync.Mutex
@@ -94,14 +102,17 @@ func (p *SupabaseStore) SetAvatar(ctx context.Context, userID string, data []byt
 }
 
 const sbNoticeSelect = `
-	SELECT n.id::text, n.sender_id::text, COALESCE(s.full_name, ''), n.message, n.created_at, n.read_at, COALESCE(r.full_name, '')
+	SELECT n.id::text, n.sender_id::text, COALESCE(s.full_name, ''), n.message, n.created_at, n.read_at, COALESCE(r.full_name, ''),
+	       n.status, n.status_updated_at, COALESCE(b.full_name, '')
 	FROM aam_notices n
 	LEFT JOIN users s ON s.id = n.sender_id
-	LEFT JOIN users r ON r.id = n.read_by`
+	LEFT JOIN users r ON r.id = n.read_by
+	LEFT JOIN users b ON b.id = n.status_by`
 
 func scanNotice(row pgx.Row) (domain.Notice, error) {
 	var n domain.Notice
-	err := row.Scan(&n.ID, &n.SenderID, &n.SenderName, &n.Message, &n.CreatedAt, &n.ReadAt, &n.ReadBy)
+	err := row.Scan(&n.ID, &n.SenderID, &n.SenderName, &n.Message, &n.CreatedAt, &n.ReadAt, &n.ReadBy,
+		&n.Status, &n.StatusUpdatedAt, &n.StatusBy)
 	return n, err
 }
 
@@ -166,6 +177,32 @@ func (p *SupabaseStore) MarkNoticeRead(ctx context.Context, noticeID, readerID s
 	tag, err := p.pool.Exec(ctx, `
 		UPDATE aam_notices SET read_at = COALESCE(read_at, NOW()), read_by = COALESCE(read_by, $2::text::uuid)
 		WHERE id = $1::text::uuid`, noticeID, reader)
+	if err != nil {
+		return domain.Notice{}, err
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.Notice{}, domain.NewError(404, "Aviso no encontrado.")
+	}
+	return scanNotice(p.pool.QueryRow(ctx, sbNoticeSelect+` WHERE n.id = $1::text::uuid`, noticeID))
+}
+
+func (p *SupabaseStore) SetNoticeStatus(ctx context.Context, noticeID, status, adminID string) (domain.Notice, error) {
+	if !isUUID(noticeID) {
+		return domain.Notice{}, domain.NewError(404, "Aviso no encontrado.")
+	}
+	if err := p.ensureSelfServiceTables(ctx); err != nil {
+		return domain.Notice{}, err
+	}
+	var by *string
+	if isUUID(adminID) {
+		by = &adminID
+	}
+	// Actualiza la misma fila (nunca inserta) y, de paso, lo marca leído.
+	tag, err := p.pool.Exec(ctx, `
+		UPDATE aam_notices
+		SET status = $2, status_updated_at = NOW(), status_by = $3::text::uuid,
+		    read_at = COALESCE(read_at, NOW()), read_by = COALESCE(read_by, $3::text::uuid)
+		WHERE id = $1::text::uuid`, noticeID, status, by)
 	if err != nil {
 		return domain.Notice{}, err
 	}

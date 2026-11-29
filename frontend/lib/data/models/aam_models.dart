@@ -357,6 +357,7 @@ class Account {
     required this.role,
     required this.isActive,
     required this.courseIds,
+    this.hasAvatar = false,
   });
 
   final String id;
@@ -365,6 +366,7 @@ class Account {
   final String role;
   final bool isActive;
   final List<String> courseIds;
+  final bool hasAvatar;
 
   bool get isAdmin => role == 'admin';
 
@@ -375,6 +377,7 @@ class Account {
     role: (j['role'] ?? 'operator').toString(),
     isActive: j['is_active'] as bool? ?? true,
     courseIds: [for (final c in (j['course_ids'] as List<dynamic>? ?? const [])) c.toString()],
+    hasAvatar: j['has_avatar'] as bool? ?? false,
   );
 }
 
@@ -401,4 +404,96 @@ class WorkshopGroup {
     name: (j['name'] ?? '').toString(),
     studentCount: (j['student_count'] as num?)?.toInt() ?? 0,
   );
+}
+
+/// Fila de la planilla de importación de alumnos.
+class ImportRow {
+  const ImportRow({
+    required this.line,
+    required this.dni,
+    required this.firstName,
+    required this.lastName,
+    required this.group,
+    required this.action,
+    required this.error,
+  });
+
+  final int line;
+  final String dni;
+  final String firstName;
+  final String lastName;
+  final String group;
+
+  /// create | update | error
+  final String action;
+  final String error;
+
+  factory ImportRow.fromJson(Map<String, dynamic> j) => ImportRow(
+    line: (j['row'] as num?)?.toInt() ?? 0,
+    dni: (j['dni'] ?? '').toString(),
+    firstName: (j['first_name'] ?? '').toString(),
+    lastName: (j['last_name'] ?? '').toString(),
+    group: (j['group'] ?? '').toString(),
+    action: (j['action'] ?? '').toString(),
+    error: (j['error'] ?? '').toString(),
+  );
+}
+
+/// Resultado (vista previa o importación) de la planilla de alumnos.
+class ImportResult {
+  const ImportResult({
+    required this.courseName,
+    required this.courseExists,
+    required this.groupsToCreate,
+    required this.rows,
+    required this.toCreate,
+    required this.toUpdate,
+    required this.withErrors,
+    required this.applied,
+    required this.created,
+    required this.updated,
+    required this.applyFailures,
+  });
+
+  final String courseName;
+  final bool courseExists;
+  final List<String> groupsToCreate;
+  final List<ImportRow> rows;
+  final int toCreate;
+  final int toUpdate;
+  final int withErrors;
+  final bool applied;
+  final int created;
+  final int updated;
+  final List<ImportRow> applyFailures;
+
+  factory ImportResult.fromJson(Map<String, dynamic> j) {
+    int n(String k) => (j[k] as num?)?.toInt() ?? 0;
+    List<ImportRow> rows(String k) => [
+      for (final r in (j[k] as List<dynamic>? ?? const [])) ImportRow.fromJson(r as Map<String, dynamic>),
+    ];
+    return ImportResult(
+      courseName: (j['course_name'] ?? '').toString(),
+      courseExists: j['course_exists'] as bool? ?? false,
+      groupsToCreate: [for (final g in (j['groups_to_create'] as List<dynamic>? ?? const [])) g.toString()],
+      rows: rows('rows'),
+      toCreate: n('to_create'),
+      toUpdate: n('to_update'),
+      withErrors: n('with_errors'),
+      applied: j['applied'] as bool? ?? false,
+      created: n('created'),
+      updated: n('updated'),
+      applyFailures: rows('apply_failures'),
+    );
+  }
+}
+
+/// Cantidad de divisiones configuradas para un año (los 7 años son fijos).
+class YearDivisions {
+  const YearDivisions({required this.year, required this.divisions});
+  final int year;
+  final int divisions;
+
+  factory YearDivisions.fromJson(Map<String, dynamic> j) =>
+      YearDivisions(year: (j['year'] as num?)?.toInt() ?? 1, divisions: (j['divisions'] as num?)?.toInt() ?? 3);
 }

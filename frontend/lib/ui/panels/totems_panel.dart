@@ -27,43 +27,14 @@ class TotemsPanel extends StatelessWidget {
         children: [
           AamSectionHeader(
             title: 'Tótems y credenciales',
-            subtitle: 'Administrá API keys para el firmware viejo (f3ba715), revisá heartbeats y probá lecturas sin hardware.',
+            subtitle: 'Registrá los tótems de la escuela, revisá si están en línea y administrá sus claves de conexión.',
             trailing: AamPrimaryButton(
               label: 'Registrar Tótem',
               icon: Icons.add_rounded,
               onPressed: () => _openCreateDialog(context),
             ),
           ),
-          const SizedBox(height: 16),
-          AamCard(
-            backgroundColor: theme.surface,
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(Icons.wifi_tethering_rounded, color: AamColors.cyan, size: 22),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Aprovisionamiento del Firmware ESP32 (AAM-Setup)',
-                        style: theme.uiText(size: 14, weight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Al encender sin config (o manteniendo BOOT 3s), el ESP32 levanta la red WiFi "AAM-Setup". '
-                        'Entrá a http://192.168.4.1 y cargá la URL del backend (${controller.api.baseUrl}) junto con la API Key única generada aquí.',
-                        style: theme.uiText(size: 12.5, color: theme.textSec, height: 1.4),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 20),
           if (totems.isEmpty)
             AamCard(
               child: Text(
@@ -74,12 +45,7 @@ class TotemsPanel extends StatelessWidget {
               ),
             ),
           for (final t in totems) ...[
-            _TotemCard(
-              totem: t,
-              controller: controller,
-              onRotateKey: () => _rotateKey(context, t),
-              onSimulate: () => _openSimulator(context, t),
-            ),
+            _TotemCard(totem: t, controller: controller, onRotateKey: () => _rotateKey(context, t)),
             const SizedBox(height: 14),
           ],
         ],
@@ -247,87 +213,14 @@ class TotemsPanel extends StatelessWidget {
       ),
     );
   }
-
-  Future<void> _openSimulator(BuildContext context, Totem totem) async {
-    bool useDni = false;
-
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AamTextControllers(
-        initialTexts: ['04A1B2C3', ''],
-        builder: (ctx, c) {
-          final uidCtrl = c[0];
-          final dniCtrl = c[1];
-          return StatefulBuilder(
-            builder: (ctx, setModalState) => AlertDialog(
-              title: Text('Simular lectura en ${totem.name}'),
-              content: SizedBox(
-                width: 400,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SegmentedButton<bool>(
-                      segments: const [
-                        ButtonSegment(value: false, label: Text('Pulsera NFC'), icon: Icon(Icons.nfc_rounded)),
-                        ButtonSegment(value: true, label: Text('Teclado DNI'), icon: Icon(Icons.dialpad_rounded)),
-                      ],
-                      selected: {useDni},
-                      onSelectionChanged: (s) => setModalState(() => useDni = s.first),
-                    ),
-                    const SizedBox(height: 14),
-                    if (!useDni)
-                      TextField(
-                        controller: uidCtrl,
-                        decoration: const InputDecoration(labelText: 'UID Hex (ej. 04A1B2C3 o 04112233445566)'),
-                      )
-                    else
-                      TextField(
-                        controller: dniCtrl,
-                        decoration: const InputDecoration(labelText: 'DNI del alumno (ej. 47100204)'),
-                      ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cerrar')),
-                ElevatedButton(
-                  onPressed: () async {
-                    try {
-                      final res = await controller.simulateScan(
-                        totem.id,
-                        tagUid: useDni ? null : uidCtrl.text.trim(),
-                        dni: useDni ? dniCtrl.text.trim() : null,
-                      );
-                      if (ctx.mounted) {
-                        Navigator.pop(ctx);
-                        final msg = res['status'] == 'pairing_scanned'
-                            ? 'Pulsera enviada al panel de vinculación: ${res['card_uid']}'
-                            : 'Lectura procesada: ${res['student_name']} (${formatStatusLabel((res['status'] ?? '').toString())})';
-                        showAamSnack(context, msg);
-                      }
-                    } catch (e) {
-                      if (ctx.mounted) showAamSnack(ctx, e.toString(), isError: true);
-                    }
-                  },
-                  child: const Text('Enviar al backend'),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
 }
 
 class _TotemCard extends StatelessWidget {
-  const _TotemCard({required this.totem, required this.controller, required this.onRotateKey, required this.onSimulate});
+  const _TotemCard({required this.totem, required this.controller, required this.onRotateKey});
 
   final Totem totem;
   final AamController controller;
   final VoidCallback onRotateKey;
-  final VoidCallback onSimulate;
 
   @override
   Widget build(BuildContext context) {
@@ -387,25 +280,6 @@ class _TotemCard extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              AamSecondaryButton(
-                label: 'Simular Escaneo',
-                icon: Icons.tap_and_play_rounded,
-                color: AamColors.cyan,
-                onPressed: totem.isRevoked ? null : onSimulate,
-              ),
-              AamSecondaryButton(
-                label: totem.isPairing ? 'Pasar a Asistencia' : 'Modo Vinculación',
-                icon: Icons.nfc_rounded,
-                onPressed: totem.isRevoked
-                    ? null
-                    : () async {
-                        try {
-                          await controller.toggleTotemMode(totem);
-                        } catch (e) {
-                          if (context.mounted) showAamSnack(context, e.toString(), isError: true);
-                        }
-                      },
-              ),
               Tooltip(
                 message: 'Crea una clave nueva para este tótem. La anterior deja de funcionar.',
                 child: AamSecondaryButton(label: 'Cambiar clave de conexión', icon: Icons.key_rounded, onPressed: onRotateKey),

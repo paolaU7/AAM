@@ -17,7 +17,7 @@ Future<bool> linkBraceletFlow(
 }) async {
   final uid = await showModalBottomSheet<String>(
     context: context,
-    backgroundColor: AamColors.dialogBg,
+    backgroundColor: AamThemeController.instance.dialogBg,
     showDragHandle: true,
     isScrollControlled: true,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),

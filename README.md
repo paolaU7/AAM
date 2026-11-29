@@ -55,6 +55,18 @@ docker compose up --build
 - Consola Web: `http://localhost:8080`
 - Backend API: `http://localhost:8000`
 
+### Migraciones de la base (Supabase)
+Los cambios de estructura de la base se hacen con migraciones SQL controladas en
+`backend/migrations/supabase/` (`<versión>.up.sql` y su reversión `<versión>.down.sql`).
+Cada una corre en una transacción y queda registrada en la tabla `aam_schema_migrations`.
+
+```bash
+./aam.sh migrate status                 # aplicadas y pendientes
+./aam.sh migrate -dry-run up            # ensaya y deshace (no cambia nada)
+./aam.sh migrate up                     # aplica las pendientes (hacer backup antes)
+./aam.sh migrate down <versión>         # revierte una migración
+```
+
 ### Credenciales Demo
 - **Admin:** `admin@aam.edu.ar` / `admin123`
 - **Preceptor:** `preceptor@aam.edu.ar` / `preceptor123`

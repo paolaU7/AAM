@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:aam_web/core/theme/aam_theme.dart';
 import 'package:aam_web/data/models/aam_models.dart';
 import 'package:aam_web/data/services/aam_api_client.dart';
 import 'package:aam_web/main.dart';
@@ -242,7 +243,45 @@ void expectNoException(WidgetTester tester) {
 
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    AamThemeController.instance.setDark(true, notify: false);
+  });
+
+  testWidgets('Preceptor: modo claro/oscuro desde Configuración, guardado por cuenta', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final ctrl =
+        AamController(
+            api: AamApiClient(baseUrl: 'http://fake', client: fakePreceptorBackend()),
+          )
+          ..restoringSession = false
+          ..currentUser = const AuthUser(id: 'p1', email: 'lgomez', fullName: 'Laura Gómez', role: 'operator');
+    await tester.pumpWidget(AamApp(controller: ctrl));
+    await settle(tester);
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Configuración'));
+    await settle(tester);
+    await tester.scrollUntilVisible(find.text('Apariencia'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Estás usando el modo oscuro.'), findsOneWidget);
+    await tester.ensureVisible(find.text('Modo claro'));
+    await settle(tester);
+    await tester.tap(find.text('Modo claro'));
+    await settle(tester);
+    expectNoException(tester);
+
+    expect(AamThemeController.instance.isDark, isFalse);
+    expect(ctrl.preceptorTab, 1, reason: 'sigue en Configuración después de cambiar el tema');
+    expect(find.text('Estás usando el modo claro.'), findsOneWidget);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('aam_light_mode_p1'), isTrue);
+
+    // Al cerrar sesión vuelve el login oscuro; al volver a entrar se recupera su modo claro.
+    await ctrl.logout();
+    await settle(tester);
+    expect(AamThemeController.instance.isDark, isTrue);
+    expect(prefs.getBool('aam_light_mode_p1'), isTrue);
+  });
 
   testWidgets('Panel de preceptores en celular: Hoy, asistencia, cursos y ficha', (tester) async {
     tester.view.physicalSize = const Size(390, 844);

@@ -219,10 +219,14 @@ func divisionSuffix(n int) string {
 		return "ra"
 	case 2:
 		return "da"
-	case 7:
-		return "ma"
-	default:
+	case 4, 5, 6:
 		return "ta"
+	case 7, 10:
+		return "ma"
+	case 9:
+		return "na"
+	default: // 8, 11, 12...
+		return "va"
 	}
 }
 

@@ -31,12 +31,12 @@ type MemoryStore struct {
 
 func NewMemoryStore() *MemoryStore {
 	return &MemoryStore{
-		users:      make(map[string]domain.User),
-		courses:    make(map[string]domain.Course),
-		students:   make(map[string]domain.Student),
-		cardsByUID: make(map[string]domain.NFCCard),
-		totems:     make(map[string]domain.Totem),
-		attendance: make(map[string]domain.AttendanceRecord),
+		users:            make(map[string]domain.User),
+		courses:          make(map[string]domain.Course),
+		students:         make(map[string]domain.Student),
+		cardsByUID:       make(map[string]domain.NFCCard),
+		totems:           make(map[string]domain.Totem),
+		attendance:       make(map[string]domain.AttendanceRecord),
 		preceptorCourses: make(map[string][]string),
 		workshopGroups:   make(map[string]domain.WorkshopGroup),
 		config: domain.SchoolConfig{

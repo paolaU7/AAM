@@ -83,6 +83,12 @@ type Repository interface {
 	GetSchoolConfig(ctx context.Context) (domain.SchoolConfig, error)
 	UpdateSchoolConfig(ctx context.Context, cfg domain.SchoolConfig) (domain.SchoolConfig, error)
 
+	// Estructura de cursos: divisiones por año. Los años sin configurar valen MinDivisions.
+	ListDivisionCounts(ctx context.Context) (map[int]int, error)
+	// SetDivisionCount cambia las divisiones de un año. Si se reduce, falla cuando existen
+	// cursos en las divisiones que se quitarían (no se borra nada automáticamente).
+	SetDivisionCount(ctx context.Context, year, divisions int) error
+
 	// Courses
 	ListCourses(ctx context.Context) ([]domain.Course, error)
 	CreateCourse(ctx context.Context, in CreateCourseInput) (domain.Course, error)

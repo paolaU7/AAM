@@ -259,7 +259,8 @@ class AamApiClient {
     return AttendanceItem.fromJson(_decode(res) as Map<String, dynamic>);
   }
 
-  Future<String> downloadAttendanceCsv({
+  /// Asistencia filtrada como planilla Excel (.xlsx).
+  Future<Uint8List> downloadAttendanceXlsx({
     String? date,
     String? courseId,
     String? totemId,
@@ -267,7 +268,7 @@ class AamApiClient {
     String? source,
     String? query,
   }) async {
-    final uri = Uri.parse('$baseUrl/api/attendance/export.csv').replace(
+    final uri = Uri.parse('$baseUrl/api/attendance/export.xlsx').replace(
       queryParameters: {
         if (date != null && date.isNotEmpty) 'date': date,
         if (courseId != null && courseId.isNotEmpty) 'course_id': courseId,
@@ -279,9 +280,18 @@ class AamApiClient {
     );
     final res = await _client.get(uri, headers: _headers(jsonBody: false));
     if (res.statusCode != 200) {
-      throw AamApiException(res.statusCode, 'No se pudo exportar CSV');
+      throw AamApiException(res.statusCode, 'No se pudo exportar la planilla de asistencia.');
     }
-    return utf8.decode(res.bodyBytes);
+    return res.bodyBytes;
+  }
+
+  /// Plantilla "Curso con alumnos" para importar (.xlsx).
+  Future<Uint8List> downloadImportTemplate() async {
+    final res = await _client.get(Uri.parse('$baseUrl/api/students/import/template.xlsx'), headers: _headers(jsonBody: false));
+    if (res.statusCode != 200) {
+      throw AamApiException(res.statusCode, 'No se pudo descargar la plantilla.');
+    }
+    return res.bodyBytes;
   }
 
   // ---------- Cuentas ----------
@@ -549,6 +559,51 @@ class AamApiClient {
 
   Future<Notice> readNotice(String id) async {
     final res = await _client.put(Uri.parse('$baseUrl/api/notices/$id/read'), headers: _headers(jsonBody: false));
+    return Notice.fromJson(_decode(res) as Map<String, dynamic>);
+  }
+
+  /// Importación de alumnos desde la planilla (.xlsx o .csv). Con [confirm] en false
+  /// solo devuelve la vista previa; en true crea el curso, los talleres y los alumnos.
+  Future<ImportResult> importStudents(String fileName, Uint8List bytes, {required bool confirm}) async {
+    final res = await _client.post(
+      Uri.parse('$baseUrl/api/students/import'),
+      headers: _headers(),
+      body: jsonEncode({'file_name': fileName, 'file_base64': base64Encode(bytes), 'confirm': confirm}),
+    );
+    return ImportResult.fromJson(_decode(res) as Map<String, dynamic>);
+  }
+
+  // ---------- Estructura de cursos y fotos de cuentas (Dirección) ----------
+
+  Future<List<YearDivisions>> getCourseStructure() async {
+    final res = await _client.get(Uri.parse('$baseUrl/api/course-structure'), headers: _headers(jsonBody: false));
+    return [for (final e in _decode(res) as List<dynamic>) YearDivisions.fromJson(e as Map<String, dynamic>)];
+  }
+
+  Future<void> setYearDivisions(int year, int divisions) async {
+    final res = await _client.put(
+      Uri.parse('$baseUrl/api/course-structure/$year'),
+      headers: _headers(),
+      body: jsonEncode({'divisions': divisions}),
+    );
+    _decode(res);
+  }
+
+  /// Foto de perfil de una cuenta (null si no tiene).
+  Future<Uint8List?> getAccountAvatar(String accountId) async {
+    final res = await _client.get(Uri.parse('$baseUrl/api/accounts/$accountId/avatar'), headers: _headers(jsonBody: false));
+    if (res.statusCode == 404) return null;
+    if (res.statusCode != 200) _decode(res);
+    return res.bodyBytes;
+  }
+
+  /// Dirección cambia el estado de un aviso (pending | noted | resolved | ignored).
+  Future<Notice> setNoticeStatus(String id, String status) async {
+    final res = await _client.put(
+      Uri.parse('$baseUrl/api/notices/$id/status'),
+      headers: _headers(),
+      body: jsonEncode({'status': status}),
+    );
     return Notice.fromJson(_decode(res) as Map<String, dynamic>);
   }
 }

@@ -3,6 +3,7 @@ import '../../core/theme/aam_theme.dart';
 import '../../core/widgets/aam_widgets.dart';
 import '../../data/models/aam_models.dart';
 import '../../state/aam_controller.dart';
+import '../shared/account_avatar.dart';
 
 /// Sección "Cuentas": cuentas de dirección y de preceptores (solo para dirección).
 class AccountsPanel extends StatelessWidget {
@@ -36,7 +37,7 @@ class AccountsPanel extends StatelessWidget {
                 final left = _AccountsCard(
                   controller: controller,
                   title: 'Dirección',
-                  subtitle: 'Acceso completo al panel de administración.',
+                  subtitle: 'Acceso completo al panel de Dirección.',
                   role: 'admin',
                   accounts: direccion,
                   accent: AamColors.sky,
@@ -44,7 +45,7 @@ class AccountsPanel extends StatelessWidget {
                 final right = _AccountsCard(
                   controller: controller,
                   title: 'Preceptores',
-                  subtitle: 'Cada uno ve solo los cursos que tiene asignados.',
+                  subtitle: 'Cada uno ve solo sus cursos asignados.',
                   role: 'operator',
                   accounts: preceptores,
                   accent: AamColors.teal,
@@ -113,12 +114,26 @@ class _AccountsCardState extends State<_AccountsCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AamCardHeader(
-            title: title,
-            subtitle: subtitle,
-            actions: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: theme.displayText(size: 24), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.uiText(size: 13, color: theme.textSec),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
               AamPrimaryButton(
-                label: _isPreceptor ? 'Nuevo preceptor' : 'Nueva cuenta de dirección',
+                label: 'Nueva cuenta',
                 icon: Icons.person_add_alt_1_rounded,
                 onPressed: () => _openAccountForm(context),
               ),
@@ -171,19 +186,26 @@ class _AccountsCardState extends State<_AccountsCard> {
       cells: [
         // Nombre y, debajo, el usuario con el que inicia sesión.
         DataCell(
-          Column(
+          Row(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Row(
+              AccountAvatar(controller: controller, accountId: a.id, name: a.fullName, size: 38),
+              const SizedBox(width: 12),
+              Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(a.fullName, style: theme.uiText(weight: FontWeight.w700)),
-                  if (actions.isSelf) ...[const SizedBox(width: 8), const AamPill(label: 'Vos', color: AamColors.info)],
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(a.fullName, style: theme.uiText(weight: FontWeight.w700)),
+                      if (actions.isSelf) ...[const SizedBox(width: 8), const AamPill(label: 'Vos', color: AamColors.info)],
+                    ],
+                  ),
+                  Text(a.username, style: theme.monoText(size: 11.5, color: theme.textSec)),
                 ],
               ),
-              Text(a.username, style: theme.monoText(size: 11.5, color: theme.textSec)),
             ],
           ),
         ),

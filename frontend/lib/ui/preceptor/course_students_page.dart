@@ -128,7 +128,7 @@ class _CourseStudentsPageState extends State<CourseStudentsPage> {
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: Material(
-                            color: Colors.white.withValues(alpha: 0.05),
+                            color: AamThemeController.instance.row,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
                               side: BorderSide(color: theme.border),

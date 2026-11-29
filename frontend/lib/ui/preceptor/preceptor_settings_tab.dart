@@ -25,11 +25,13 @@ class PreceptorSettingsTab extends StatelessWidget {
         Text('Configuración', style: theme.displayText(size: 38)),
         const SizedBox(height: 4),
         Text(
-          'Tus datos, la vinculación de pulseras y los avisos a Dirección.',
+          'Tus datos, la apariencia, la vinculación de pulseras y los avisos a Dirección.',
           style: theme.uiText(size: 14.5, color: theme.textSec),
         ),
         const SizedBox(height: 20),
         _ProfileCard(app: app, prec: prec),
+        const SizedBox(height: 18),
+        _AppearanceCard(app: app),
         const SizedBox(height: 18),
         _LinkingCard(prec: prec),
         const SizedBox(height: 18),
@@ -46,6 +48,95 @@ class PreceptorSettingsTab extends StatelessWidget {
           label: const Text('Cerrar sesión'),
         ),
       ],
+    );
+  }
+}
+
+/// Estado del aviso tal como lo ve el preceptor.
+Widget _noticePill(Notice n) => switch (n.status) {
+  'noted' => const AamPill(label: 'En seguimiento', color: AamColors.gold, icon: Icons.push_pin_outlined),
+  'resolved' => const AamPill(label: 'Resuelto', color: AamColors.success, icon: Icons.task_alt_rounded),
+  'ignored' => const AamPill(label: 'Revisado', color: Color(0xFF8A94AD), icon: Icons.done_all_rounded),
+  _ => n.isRead
+      ? const AamPill(label: 'Leído por Dirección', color: AamColors.success, icon: Icons.done_all_rounded)
+      : const AamPill(label: 'Enviado', color: AamColors.info, icon: Icons.done_rounded),
+};
+
+/// Modo oscuro / claro del preceptor (se guarda por cuenta).
+class _AppearanceCard extends StatelessWidget {
+  const _AppearanceCard({required this.app});
+  final AamController app;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = AamThemeController.instance;
+    final light = app.lightMode;
+    Widget option({required bool selected, required IconData icon, required String label, required VoidCallback onTap}) {
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: selected,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: onTap,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
+              decoration: BoxDecoration(
+                color: selected ? AamColors.primary.withValues(alpha: theme.isDark ? 0.35 : 0.14) : theme.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: selected ? theme.accent : theme.border, width: selected ? 1.6 : 1),
+              ),
+              child: Column(
+                children: [
+                  Icon(icon, color: selected ? theme.accent : theme.textSec),
+                  const SizedBox(height: 6),
+                  Text(label, style: theme.uiText(size: 13.5, weight: selected ? FontWeight.w700 : FontWeight.w500)),
+                  const SizedBox(height: 2),
+                  Text(
+                    selected ? 'Activo' : ' ',
+                    style: theme.uiText(size: 11.5, weight: FontWeight.w700, color: theme.accent),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return AamCard(
+      accent: AamColors.violet,
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _SectionTitle(
+            icon: light ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+            color: AamColors.violet,
+            title: 'Apariencia',
+            subtitle: light ? 'Estás usando el modo claro.' : 'Estás usando el modo oscuro.',
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              option(
+                selected: !light,
+                icon: Icons.dark_mode_rounded,
+                label: 'Modo oscuro',
+                onTap: () => app.setLightMode(false),
+              ),
+              const SizedBox(width: 10),
+              option(
+                selected: light,
+                icon: Icons.light_mode_rounded,
+                label: 'Modo claro',
+                onTap: () => app.setLightMode(true),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -172,7 +263,7 @@ class _ProfileCardState extends State<_ProfileCard> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AamColors.dialogBg,
+      backgroundColor: AamThemeController.instance.dialogBg,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => _PasswordSheet(prec: widget.prec),
@@ -613,11 +704,7 @@ class _NoticesCardState extends State<_NoticesCard> {
                           '${shortDate(ymd(n.createdAt.toLocal()))} · ${hhmm(n.createdAt)}',
                           style: theme.uiText(size: 12, color: theme.textSec),
                         ),
-                        AamPill(
-                          label: n.isRead ? 'Leído por Dirección' : 'Enviado',
-                          color: n.isRead ? AamColors.success : AamColors.info,
-                          icon: n.isRead ? Icons.done_all_rounded : Icons.done_rounded,
-                        ),
+                        _noticePill(n),
                       ],
                     ),
                   ],

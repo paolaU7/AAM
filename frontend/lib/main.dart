@@ -21,8 +21,8 @@ class AamApp extends StatelessWidget {
     return AnimatedBuilder(
       animation: Listenable.merge([theme, controller]),
       builder: (context, _) {
-        // El modo claro aplica solo al panel de administración.
-        theme.setDark(!(controller.isAdmin && controller.adminLightMode), notify: false);
+        // Cada usuario elige su tema (Dirección y preceptores); el login es siempre oscuro.
+        theme.setDark(!(controller.isAuthenticated && controller.lightMode), notify: false);
         return MaterialApp(
           title: 'AAM — Automatic Attendance Manager',
           debugShowCheckedModeBanner: false,

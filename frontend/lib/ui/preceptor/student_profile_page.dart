@@ -428,7 +428,7 @@ class _HistoryTabState extends State<_HistoryTab> with AutomaticKeepAliveClientM
                       margin: const EdgeInsets.only(bottom: 8),
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.05),
+                        color: AamThemeController.instance.row,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(color: AttStatus.of(it.status).color.withValues(alpha: 0.35)),
                       ),
@@ -576,7 +576,7 @@ class _CertificatesTabState extends State<_CertificatesTab> with AutomaticKeepAl
                             margin: const EdgeInsets.only(bottom: 10),
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.05),
+                              color: AamThemeController.instance.row,
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(color: theme.border),
                             ),
@@ -829,7 +829,7 @@ class _DeparturesTabState extends State<_DeparturesTab> with AutomaticKeepAliveC
     final result = await showModalBottomSheet<(TimeOfDay, String)>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AamColors.dialogBg,
+      backgroundColor: AamThemeController.instance.dialogBg,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => AamTextControllers(
@@ -937,7 +937,7 @@ class _DeparturesTabState extends State<_DeparturesTab> with AutomaticKeepAliveC
                             margin: const EdgeInsets.only(bottom: 10),
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.05),
+                              color: AamThemeController.instance.row,
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(color: theme.border),
                             ),

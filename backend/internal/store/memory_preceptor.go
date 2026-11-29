@@ -67,7 +67,9 @@ func (m *MemoryStore) DayAttendance(_ context.Context, courseID, date string) (d
 			d.Rows = append(d.Rows, m.dayRowLocked(st, date))
 		}
 	}
-	sort.Slice(d.Rows, func(i, j int) bool { return d.Rows[i].LastName+d.Rows[i].FirstName < d.Rows[j].LastName+d.Rows[j].FirstName })
+	sort.Slice(d.Rows, func(i, j int) bool {
+		return d.Rows[i].LastName+d.Rows[i].FirstName < d.Rows[j].LastName+d.Rows[j].FirstName
+	})
 	d.Summarize()
 	return d, nil
 }

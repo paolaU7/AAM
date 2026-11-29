@@ -41,17 +41,18 @@ class _AttendancePanelState extends State<AttendancePanel> {
     );
   }
 
-  Future<void> _exportCsv() async {
+  Future<void> _exportXlsx() async {
     try {
-      final csv = await widget.controller.api.downloadAttendanceCsv(
+      final bytes = await widget.controller.api.downloadAttendanceXlsx(
         date: _date,
         courseId: _courseId,
         source: _source,
         status: _status,
         query: _searchCtrl.text.trim(),
       );
-      triggerCsvDownload('aam_asistencia_$_date.csv', csv);
-      if (mounted) showAamSnack(context, 'Archivo CSV generado.');
+      final name = _date.isEmpty ? 'AAM - Asistencia.xlsx' : 'AAM - Asistencia $_date.xlsx';
+      triggerFileDownload(name, bytes);
+      if (mounted) showAamSnack(context, 'Planilla Excel descargada: $name');
     } catch (e) {
       if (mounted) showAamSnack(context, e.toString(), isError: true);
     }
@@ -73,7 +74,7 @@ class _AttendancePanelState extends State<AttendancePanel> {
             subtitle:
                 'Consultá la asistencia registrada por los tótems y por los preceptores. '
                 'Esta sección es solo de consulta: la carga de asistencia se hace desde el panel de preceptores.',
-            trailing: AamSecondaryButton(label: 'Exportar CSV', icon: Icons.download_rounded, onPressed: _exportCsv),
+            trailing: AamSecondaryButton(label: 'Exportar Excel', icon: Icons.download_rounded, onPressed: _exportXlsx),
           ),
           const SizedBox(height: 16),
           AamCard(

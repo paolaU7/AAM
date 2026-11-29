@@ -124,6 +124,7 @@ func (s *Server) Router() http.Handler {
 				r.Get("/dashboard/summary", s.handleDashboardSummary)
 				r.Get("/notices", s.handleListNotices)
 				r.Put("/notices/{id}/read", s.handleReadNotice)
+				r.Put("/notices/{id}/status", s.handleSetNoticeStatus)
 
 				r.Group(func(r chi.Router) {
 					r.Use(s.requireAdmin)
@@ -132,11 +133,14 @@ func (s *Server) Router() http.Handler {
 					r.Put("/accounts/{id}", s.handleUpdateAccount)
 					r.Delete("/accounts/{id}", s.handleDeleteAccount)
 					r.Put("/accounts/{id}/courses", s.handleSetPreceptorCourses)
+					r.Get("/accounts/{id}/avatar", s.handleAccountAvatar)
 				})
 
 				r.Get("/settings", s.handleGetSettings)
 				r.Put("/settings", s.handleUpdateSettings)
 
+				r.Get("/course-structure", s.handleGetCourseStructure)
+				r.Put("/course-structure/{year}", s.handleSetCourseStructure)
 				r.Get("/courses", s.handleListCourses)
 				r.Post("/courses", s.handleCreateCourse)
 				r.Delete("/courses/{id}", s.handleDeleteCourse)
@@ -147,6 +151,8 @@ func (s *Server) Router() http.Handler {
 
 				r.Get("/students", s.handleListStudents)
 				r.Post("/students", s.handleCreateStudent)
+				r.Post("/students/import", s.handleImportStudents)
+				r.Get("/students/import/template.xlsx", s.handleImportTemplate)
 				r.Put("/students/{id}", s.handleUpdateStudent)
 				r.Delete("/students/{id}", s.handleDeleteStudent)
 				r.Put("/students/{id}/card", s.handleAssignCard)
@@ -165,7 +171,7 @@ func (s *Server) Router() http.Handler {
 				r.Get("/attendance", s.handleListAttendance)
 				r.Post("/attendance/manual", s.handleManualAttendance)
 				r.Patch("/attendance/{id}", s.handleUpdateAttendance)
-				r.Get("/attendance/export.csv", s.handleExportCSV)
+				r.Get("/attendance/export.xlsx", s.handleExportXLSX)
 
 				r.Get("/events/stream", s.handleEventStream)
 			})
@@ -182,7 +188,8 @@ func limitBodySize(limit int64) func(http.Handler) http.Handler {
 				l := limit
 				// Los certificados médicos llevan un archivo (máx. 5 MB, ~6,7 MB en base64).
 				if (r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/certificates")) ||
-					(r.Method == http.MethodPut && strings.HasSuffix(r.URL.Path, "/me/avatar")) {
+					(r.Method == http.MethodPut && strings.HasSuffix(r.URL.Path, "/me/avatar")) ||
+					(r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/students/import")) {
 					l = maxCertificateUploadBytes
 				}
 				r.Body = http.MaxBytesReader(w, r.Body, l)

@@ -38,8 +38,13 @@ func (s *Server) handleCreateCourse(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, domain.NewError(400, "El año debe estar entre 1 y 7."))
 		return
 	}
-	if convErr != nil || division < 1 || division > 7 {
-		writeErr(w, domain.NewError(400, "La división debe estar entre 1 y 7."))
+	maxDiv, err := s.divisionCount(r.Context(), body.YearLevel)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	if convErr != nil || division < 1 || division > maxDiv {
+		writeErr(w, domain.Errorf(400, "%d.º año tiene %d divisiones configuradas: la división debe estar entre 1 y %d.", body.YearLevel, maxDiv, maxDiv))
 		return
 	}
 

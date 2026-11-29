@@ -87,6 +87,12 @@ CREATE TABLE IF NOT EXISTS workshop_groups (
 );
 ALTER TABLE students ADD COLUMN IF NOT EXISTS workshop_group_id TEXT REFERENCES workshop_groups(id) ON DELETE SET NULL;
 
+-- Divisiones por año (los 7 años son fijos; mínimo 3 divisiones, se aplica en la app).
+CREATE TABLE IF NOT EXISTS year_structure (
+    grade_year     INT PRIMARY KEY CHECK (grade_year BETWEEN 1 AND 7),
+    division_count INT NOT NULL CHECK (division_count > 0)
+);
+
 -- Cursos asignados a cada preceptor (un curso tiene un solo preceptor).
 CREATE TABLE IF NOT EXISTS preceptor_courses (
     preceptor_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

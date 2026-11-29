@@ -89,7 +89,7 @@ class _CourseAttendancePageState extends State<CourseAttendancePage> {
     final theme = AamThemeController.instance;
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AamColors.dialogBg,
+      backgroundColor: AamThemeController.instance.dialogBg,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => SafeArea(
@@ -293,7 +293,7 @@ class _StudentRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: Colors.white.withValues(alpha: 0.05),
+        color: AamThemeController.instance.row,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(color: s.color.withValues(alpha: row.hasRecord ? 0.45 : 0.2)),

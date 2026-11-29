@@ -15,6 +15,7 @@ import 'package:aam_web/state/aam_controller.dart';
 /// Backend falso en memoria: alcanza para los flujos de "crear" del panel.
 MockClient fakeBackend() {
   final courses = <Map<String, dynamic>>[];
+  final divisions = <int, int>{};
   final totems = <Map<String, dynamic>>[];
   final students = <Map<String, dynamic>>[];
   final accounts = <Map<String, dynamic>>[
@@ -116,6 +117,30 @@ MockClient fakeBackend() {
       return json(a, 201);
     }
     if (m == 'GET' && p == '/api/notices') return json([]);
+    if (m == 'GET' && p == '/api/course-structure') {
+      return json([
+        for (var y = 1; y <= 7; y++) {'year': y, 'divisions': divisions[y] ?? 3},
+      ]);
+    }
+    if (m == 'PUT' && p.startsWith('/api/course-structure/')) {
+      final y = int.parse(p.split('/').last);
+      divisions[y] = (jsonDecode(req.body) as Map<String, dynamic>)['divisions'] as int;
+      return json({'year': y, 'divisions': divisions[y]});
+    }
+    if (m == 'PUT' && p.startsWith('/api/notices/') && p.endsWith('/status')) {
+      return json({
+        'id': p.split('/')[3],
+        'sender_id': 'p1',
+        'sender_name': 'Laura Gómez',
+        'message': 'Mensaje completo del aviso',
+        'created_at': DateTime.utc(2026, 11, 20, 13, 5).toIso8601String(),
+        'read_at': DateTime.now().toUtc().toIso8601String(),
+        'read_by': 'Administrador',
+        'status': (jsonDecode(req.body) as Map<String, dynamic>)['status'],
+        'status_updated_at': DateTime.now().toUtc().toIso8601String(),
+        'status_by': 'Administrador',
+      });
+    }
     if (m == 'PUT' && p.startsWith('/api/notices/') && p.endsWith('/read')) {
       return json({
         'id': p.split('/')[3],
@@ -175,9 +200,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('Cursos ('));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Nuevo curso'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Crear curso'));
+    await tester.tap(find.text('Crear 1ro 1ra'));
     await settle(tester);
     expectNoException(tester);
     expect(ctrl.courses, hasLength(1));
@@ -199,7 +222,7 @@ void main() {
     // Cuenta
     await tester.tap(find.text('Cuentas').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Nuevo preceptor'));
+    await tester.tap(find.text('Nueva cuenta').last); // tabla de Preceptores
     await tester.pumpAndSettle();
     final accFields = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
     await tester.enterText(accFields.at(0), 'Laura Gómez');

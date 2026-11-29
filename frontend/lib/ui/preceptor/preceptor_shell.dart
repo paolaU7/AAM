@@ -22,7 +22,9 @@ class PreceptorShell extends StatefulWidget {
 
 class _PreceptorShellState extends State<PreceptorShell> {
   late final PreceptorController _prec = PreceptorController(widget.controller.api);
-  int _tab = 0; // 0 = Cursos, 1 = Configuración
+  // 0 = Cursos, 1 = Configuración. Vive en el controlador para no perderse al cambiar de tema.
+  int get _tab => widget.controller.preceptorTab;
+  void _setTab(int i) => widget.controller.setPreceptorTab(i);
 
   @override
   void initState() {
@@ -86,7 +88,7 @@ class _PreceptorShellState extends State<PreceptorShell> {
                     alignment: Alignment.centerLeft,
                     child: InkWell(
                       borderRadius: BorderRadius.circular(20),
-                      onTap: () => setState(() => _tab = 1),
+                      onTap: () => _setTab(1),
                       child: const FittedBox(
                         fit: BoxFit.scaleDown,
                         child: AamPill(label: 'Vinculando', color: AamColors.cyan, icon: Icons.nfc_rounded),
@@ -100,7 +102,7 @@ class _PreceptorShellState extends State<PreceptorShell> {
               tooltip: 'Cuenta',
               offset: const Offset(0, 52),
               onSelected: (v) {
-                if (v == 'settings') setState(() => _tab = 1);
+                if (v == 'settings') _setTab(1);
                 if (v == 'logout') widget.controller.logout();
               },
               itemBuilder: (_) => [
@@ -147,9 +149,9 @@ class _PreceptorShellState extends State<PreceptorShell> {
         ),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _tab,
-          onDestinationSelected: (i) => setState(() => _tab = i),
-          backgroundColor: AamColors.night.withValues(alpha: 0.92),
-          indicatorColor: AamColors.primary.withValues(alpha: 0.55),
+          onDestinationSelected: _setTab,
+          backgroundColor: theme.navBar,
+          indicatorColor: AamColors.primary.withValues(alpha: theme.isDark ? 0.55 : 0.22),
           height: 70,
           destinations: const [
             NavigationDestination(icon: Icon(Icons.class_outlined), selectedIcon: Icon(Icons.class_rounded), label: 'Cursos'),

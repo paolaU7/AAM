@@ -132,28 +132,6 @@ class _SettingsPanelState extends State<SettingsPanel> {
                 ],
               ),
             ),
-            const SizedBox(height: 20),
-            AamCard(
-              accent: AamColors.cyan,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const AamCardHeader(
-                    title: 'Vinculación de pulseras',
-                    subtitle:
-                        'Cuánto tiempo queda un tótem esperando pulseras para vincular antes de volver solo a modo asistencia.',
-                  ),
-                  const SizedBox(height: 14),
-                  _field(
-                    _pairCtrl,
-                    'Duración del modo vinculación',
-                    'Pasado este tiempo, el tótem vuelve automáticamente a registrar asistencia.',
-                    suffix: 'minutos',
-                    keyboard: TextInputType.number,
-                  ),
-                ],
-              ),
-            ),
             const SizedBox(height: 22),
             AamPrimaryButton(label: 'Guardar ajustes', icon: Icons.save_rounded, loading: _saving, onPressed: _save),
           ],

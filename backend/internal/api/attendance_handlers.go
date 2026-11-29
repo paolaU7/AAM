@@ -1,13 +1,15 @@
 package api
 
 import (
-	"encoding/csv"
 	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/aam/backend/internal/domain"
 	"github.com/aam/backend/internal/store"
+	"github.com/aam/backend/internal/xlsx"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -185,7 +187,8 @@ func (s *Server) handleUpdateAttendance(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, rec)
 }
 
-func (s *Server) handleExportCSV(w http.ResponseWriter, r *http.Request) {
+// handleExportXLSX descarga la asistencia filtrada como planilla Excel (.xlsx).
+func (s *Server) handleExportXLSX(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	filter := store.AttendanceFilter{
 		Date:     strings.TrimSpace(q.Get("date")),
@@ -201,29 +204,42 @@ func (s *Server) handleExportCSV(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	filename := "aam_asistencia"
-	if filter.Date != "" {
-		filename += "_" + filter.Date
+	statusLabel := map[string]string{domain.StatusPresent: "Presente", domain.StatusLate: "Tarde", domain.StatusAbsent: "Ausente",
+		domain.StatusAbsentWithPresence: "Ausente con presencia"}
+	sourceLabel := map[string]string{domain.SourceNFC: "Pulsera NFC", domain.SourceDNI: "DNI", domain.SourceManual: "Manual"}
+	label := func(m map[string]string, v string) string {
+		if l, ok := m[v]; ok {
+			return l
+		}
+		return v
 	}
-	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	w.Header().Set("Content-Disposition", "attachment; filename=\""+filename+".csv\"")
-	_, _ = w.Write([]byte("\xEF\xBB\xBF")) // UTF-8 BOM for Excel
-
-	cw := csv.NewWriter(w)
-	_ = cw.Write([]string{"Fecha", "Hora", "Alumno", "DNI", "Curso", "Estado", "Fuente", "Totem", "Observacion"})
+	rows := [][]xlsx.Cell{{xlsx.B("Fecha"), xlsx.B("Hora"), xlsx.B("Alumno"), xlsx.B("DNI"), xlsx.B("Curso"),
+		xlsx.B("Estado"), xlsx.B("Fuente"), xlsx.B("Tótem"), xlsx.B("Observación")}}
 	for _, rec := range records {
 		local := rec.EntryTimestamp.In(domain.SchoolTZ)
-		_ = cw.Write([]string{
-			rec.AttendanceDate,
-			local.Format("15:04:05"),
-			rec.StudentName,
-			rec.StudentDNI,
-			rec.CourseName,
-			rec.Status,
-			rec.Source,
-			rec.TotemName,
-			rec.Note,
+		rows = append(rows, []xlsx.Cell{
+			xlsx.S(rec.AttendanceDate), xlsx.S(local.Format("15:04:05")), xlsx.S(rec.StudentName), xlsx.S(rec.StudentDNI),
+			xlsx.S(rec.CourseName), xlsx.S(label(statusLabel, rec.Status)), xlsx.S(label(sourceLabel, rec.Source)),
+			xlsx.S(rec.TotemName), xlsx.S(rec.Note),
 		})
 	}
-	cw.Flush()
+	data, err := xlsx.Build(xlsx.Sheet{Name: "Asistencia", Rows: rows, FreezeHeader: true,
+		Widths: []float64{12, 10, 30, 13, 12, 11, 13, 20, 30}})
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	filename := "AAM - Asistencia"
+	if filter.Date != "" {
+		filename += " " + filter.Date
+	}
+	writeXLSX(w, filename+".xlsx", data)
+}
+
+// writeXLSX envía una planilla Excel como descarga.
+func writeXLSX(w http.ResponseWriter, filename string, data []byte) {
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	w.Header().Set("Content-Disposition", "attachment; filename=\""+filename+"\"; filename*=UTF-8''"+url.PathEscape(filename))
+	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+	_, _ = w.Write(data)
 }

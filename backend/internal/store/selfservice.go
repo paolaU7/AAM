@@ -18,4 +18,6 @@ type SelfServiceStore interface {
 	ListNoticesBySender(ctx context.Context, senderID string) ([]domain.Notice, error)
 	ListNotices(ctx context.Context) ([]domain.Notice, error)
 	MarkNoticeRead(ctx context.Context, noticeID, readerID string) (domain.Notice, error)
+	// SetNoticeStatus cambia el estado de gestión de un aviso (lo conserva siempre).
+	SetNoticeStatus(ctx context.Context, noticeID, status, adminID string) (domain.Notice, error)
 }

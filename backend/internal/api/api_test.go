@@ -393,15 +393,24 @@ func TestTotemLifecycleSimulationAndExport(t *testing.T) {
 		t.Fatalf("unexpected dashboard summary: %+v", summary)
 	}
 
-	// Export CSV
-	resp = authedReq(http.MethodGet, "/api/attendance/export.csv", nil)
+	// Exportar asistencia en Excel (.xlsx real: un zip Office Open XML).
+	resp = authedReq(http.MethodGet, "/api/attendance/export.xlsx", nil)
 	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("expected 200 csv export, got %d", resp.StatusCode)
+		t.Fatalf("expected 200 xlsx export, got %d", resp.StatusCode)
 	}
 	buf := new(bytes.Buffer)
 	_, _ = buf.ReadFrom(resp.Body)
 	resp.Body.Close()
-	if !strings.Contains(buf.String(), "Alumno,DNI,Curso,Estado,Fuente") {
-		t.Fatalf("unexpected CSV header: %s", buf.String())
+	if ct := resp.Header.Get("Content-Type"); ct != "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" {
+		t.Fatalf("content-type inesperado: %s", ct)
+	}
+	if cd := resp.Header.Get("Content-Disposition"); !strings.Contains(cd, ".xlsx") || strings.Contains(cd, ".csv") {
+		t.Fatalf("nombre de archivo inesperado: %s", cd)
+	}
+	if !bytes.HasPrefix(buf.Bytes(), []byte("PK")) {
+		t.Fatal("la exportación no es un .xlsx (zip)")
+	}
+	if r := authedReq(http.MethodGet, "/api/attendance/export.csv", nil); r.StatusCode == http.StatusOK {
+		t.Fatal("ya no debería existir la exportación CSV")
 	}
 }

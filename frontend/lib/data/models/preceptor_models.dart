@@ -303,6 +303,9 @@ class Notice {
     required this.createdAt,
     required this.readAt,
     required this.readBy,
+    this.status = 'pending',
+    this.statusUpdatedAt,
+    this.statusBy = '',
   });
 
   final String id;
@@ -313,7 +316,14 @@ class Notice {
   final DateTime? readAt;
   final String readBy;
 
+  /// Gestión de Dirección: pending | noted ("A tener en cuenta") | resolved | ignored.
+  final String status;
+  final DateTime? statusUpdatedAt;
+  final String statusBy;
+
   bool get isRead => readAt != null;
+  bool get isPending => status == 'pending';
+  bool get isNoted => status == 'noted';
 
   factory Notice.fromJson(Map<String, dynamic> j) => Notice(
     id: _str(j['id']),
@@ -323,5 +333,8 @@ class Notice {
     createdAt: _date(j['created_at']) ?? DateTime.now(),
     readAt: _date(j['read_at']),
     readBy: _str(j['read_by']),
+    status: _str(j['status']).isEmpty ? 'pending' : _str(j['status']),
+    statusUpdatedAt: _date(j['status_updated_at']),
+    statusBy: _str(j['status_by']),
   );
 }
